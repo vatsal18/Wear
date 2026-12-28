@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { models, people, pieceById, type Model, type Piece } from '../data'
 import { useStore } from '../store'
 import { cloth, motion, shadow, studio, type Motion } from './cloth'
@@ -45,7 +46,7 @@ function unpack(mesh: THREE.Mesh): THREE.BufferGeometry {
 
 /** Models in memory. Phones cannot hold the whole catalogue, so what is off screen is let go. */
 class Stock {
-  private loader = new GLTFLoader()
+  private loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   private held = new Map<Model, Promise<Sub[]>>()
   get(id: Model) {
     let p = this.held.get(id)
@@ -277,10 +278,14 @@ export class Stage {
     }
     const first = this.actors[useStore.getState().at].items.filter(i => i.def.worn)
     let done = 0
-    await Promise.all(first.map(i => i.load().then(() => progress(++done / first.length))))
+    const loads = first.map(i => i.load().then(() => progress(++done / first.length))), all = Promise.all(loads)
+    // open on the main garment; the rest of the look fills in as it lands
+    const main = Math.max(0, first.findIndex(i => models[i.def.model].kind === 'top'))
+    await loads[main]
+    if (!first[main].ready) await all
     if (!first.some(i => i.ready)) throw new Error('no models')
     if (!this.alive) return
-    this.supply()
+    all.then(() => { if (this.alive) this.supply() })   // neighbours wait their turn
     this.resize()
     this.last = performance.now()
     const loop = (t: number) => {

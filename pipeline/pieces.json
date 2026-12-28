@@ -226,7 +226,7 @@
   "lined": true,
   "tris": 45000
  },
- "rib-dress": {
+ "rib-dress": { "tex": 640,
   "src": "700755",
   "kind": "top",
   "height": 0.92,

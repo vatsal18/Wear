@@ -1,16 +1,17 @@
-// Trims fitted garments for phones: seam-aware mesh reduction, WebP textures, quantised vertices.
+// Trims fitted garments for phones: seam-aware mesh reduction, WebP textures, quantised and packed vertices.
 import { Logger, NodeIO } from '@gltf-transform/core'
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
-import { dedup, prune, quantize, simplify, textureCompress, weld } from '@gltf-transform/functions'
-import { MeshoptSimplifier } from 'meshoptimizer'
+import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions'
+import { dedup, prune, quantize, reorder, simplify, textureCompress, weld } from '@gltf-transform/functions'
+import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
 import sharp from 'sharp'
 import { mkdirSync, readFileSync, statSync } from 'node:fs'
 
 const at = p => new URL(p, import.meta.url).pathname
 const spec = JSON.parse(readFileSync(at('pieces.json')))
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
+  .registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder })
 mkdirSync(at('../public/models'), { recursive: true })
-await MeshoptSimplifier.ready
+await Promise.all([MeshoptSimplifier.ready, MeshoptEncoder.ready, MeshoptDecoder.ready])
 
 const tris = d => d.getRoot().listMeshes().flatMap(m => m.listPrimitives()).reduce((n, p) => n + (p.getIndices()?.getCount() ?? p.getAttribute('POSITION').getCount()) / 3, 0)
 
@@ -45,11 +46,13 @@ for (const id of process.argv.slice(2).length ? process.argv.slice(2) : Object.k
     if (k.smooth) shade(doc)
     const webp = (slots, size, quality) => textureCompress({ encoder: sharp, targetFormat: 'webp', slots, resize: [size, size], quality })
     await doc.transform(
-      webp(/^(baseColor|emissive|diffuse)/, k.tex ?? 1024, 84),
-      webp(/^normal/, 1024, 86),
+      webp(/^(baseColor|emissive|diffuse)/, k.tex ?? 1024, 78),
+      webp(/^normal/, Math.min(768, k.tex ?? 768), 78),
       webp(/^(metallicRoughness|occlusion|specular|clearcoat|sheen|transmission|thickness)/, 512, 80),
-      quantize({ quantizePosition: 14, quantizeNormal: 10 }),
+      quantize({ quantizePosition: 13, quantizeNormal: 8 }),
+      reorder({ encoder: MeshoptEncoder, target: 'size' }),
     )
+    doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE })   // lossless
     const out = at(`../public/models/${id}.glb`)
     await io.write(out, doc)
     console.log('==', id, n, '->', tris(doc), (statSync(out).size / 1e6).toFixed(2) + ' MB', doc.getRoot().listExtensionsUsed().map(e => e.extensionName.replace('KHR_', '')).join(' '))
