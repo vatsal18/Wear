@@ -132,7 +132,8 @@ function Index() {
     box.querySelectorAll<HTMLElement>('[data-i]').forEach(el => {
       const y = el.offsetTop + el.offsetHeight * .4 - box.scrollTop
       const k = Math.max(0, 1 - Math.max(0, Math.min(y - 90, box.clientHeight - 110 - y)) / 110)
-      el.style.filter = k > .02 ? `blur(${(k * k * 9).toFixed(1)}px)` : ''
+      const f = k > .1 ? `blur(${Math.round(k * k * 18) / 2}px)` : ''
+      if (el.style.filter !== f) el.style.filter = f
     })
   }
   useEffect(() => { soften(); addEventListener('resize', soften); return () => removeEventListener('resize', soften) }, [found])

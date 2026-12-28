@@ -83,6 +83,15 @@ const inked = async () => {
   const px = await sharp(await p.screenshot({ clip: { x: 40, y: 200, width: 220, height: 300 } })).greyscale().raw().toBuffer()
   return [...px].filter(v => v < 200).length / px.length
 }
+await step('racing through people leaves no one undressed', async () => {
+  await open(); await p.waitForTimeout(1500)
+  for (const k of ['Down', 'Down', 'Up', 'Down', 'Down', 'Down', 'Up', 'Up', 'Down', 'Down', 'Up', 'Up', 'Up', 'Up']) { await p.keyboard.press('Arrow' + k); await p.waitForTimeout(140) }
+  await p.waitForTimeout(6000)
+  const n = await inked(); assert.ok(n > .1, 'inked ' + n)
+  await p.keyboard.press('ArrowDown'); await p.waitForTimeout(5000)
+  const m = await inked(); assert.ok(m > .1, 'inked ' + m)
+  assert.deepEqual(errors, [])
+})
 await step('clothes come back after the device takes the graphics memory', async () => {
   await p.evaluate(() => document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
   await p.waitForTimeout(1500); await p.waitForSelector('footer', { timeout: 30000 }); await tap('People'); await p.waitForTimeout(4000)

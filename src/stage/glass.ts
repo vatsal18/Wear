@@ -13,6 +13,7 @@ export const passMaterial = () => new THREE.ShaderMaterial({
     uScene: { value: null }, uRes: { value: new THREE.Vector2() }, uDpr: { value: 1 }, uTime: { value: 0 },
     uCount: { value: 0 },
     uEdge: { value: new THREE.Vector4(0, 0, 1, 1) },   // blur at top, bottom (0..1); where each band ends (css px)
+    uZone: { value: new THREE.Vector4(1, 0, 1, 0) },   // the two bands of the page that hold glass
     uRamp: { value: 104 },   // how far the top band takes to clear
     uBox: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) },     // centre, half size (css px)
     uArg: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) },     // radius, group, strength, press
@@ -22,7 +23,7 @@ export const passMaterial = () => new THREE.ShaderMaterial({
     precision highp float;
     varying vec2 vUv;
     uniform sampler2D uScene; uniform vec2 uRes; uniform float uDpr, uTime; uniform int uCount;
-    uniform vec4 uBox[${MAX}], uArg[${MAX}], uEdge; uniform float uRamp;
+    uniform vec4 uBox[${MAX}], uArg[${MAX}], uEdge; uniform float uRamp; uniform vec4 uZone;
 
     float box(vec2 p, vec4 b, float r){ vec2 q = abs(p - b.xy) - b.zw + r; return min(max(q.x, q.y), 0.) + length(max(q, 0.)) - r; }
 
@@ -77,7 +78,8 @@ export const passMaterial = () => new THREE.ShaderMaterial({
       vec3 c = blur > .6 ? soft(vUv, blur) : seen(vUv, 0.);
       // the name and total sit on the top band: clear the page behind it
       c = mix(c, vec3(1.), max(edge * edge * .5, smoothstep(.15, .72, e2.x) * .9));
-      vec3 f = field(px);
+      bool near = (px.y > uZone.x && px.y < uZone.y) || (px.y > uZone.z && px.y < uZone.w);
+      vec3 f = near ? field(px) : vec3(1e4, 0., 0.);
       float cover = clamp(.5 - f.x * uDpr, 0., 1.) * f.y;
       if (cover > 0.) {
         const vec2 e = vec2(1., 0.);

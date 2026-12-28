@@ -104,11 +104,15 @@ class Item {
   /** Size when shown alone; a pair of shoes closes up. */
   solo = new THREE.Vector3()
   m: Motion
-  x = new Spring(0, 90, .9); y = new Spring(0, 90, .9); z = new Spring(0, 90, .95)
-  s = new Spring(1, 100, .86); r = new Spring(0, 60, .85); sag = new Spring(1, 40, .8)
-  dent = new Spring(0, 170, .3); together = new Spring(0, 70, .9); pressed = false
+  x = new Spring(0, 150, .9); y = new Spring(0, 150, .9); z = new Spring(0, 150, .95)
+  s = new Spring(1, 160, .86); r = new Spring(0, 80, .85); sag = new Spring(1, 70, .8)
+  dent = new Spring(0, 170, .3); together = new Spring(0, 120, .9); pressed = false
   face = 0
   ready = false
+  /** Textures and shaders are on the graphics chip, so showing it will not stall a frame. */
+  warm = false
+  /** Outside the screen this frame. */
+  away = false
   readonly soft: boolean
   private meta
   private pair: { o: THREE.Object3D; side: number }[] = []
@@ -162,8 +166,9 @@ class Item {
   }
 
   unload() {
-    this.want = this.ready = false; this.ticket++
-    this.meshes.forEach(m => (m.material as THREE.Material).dispose())
+    this.want = this.ready = this.warm = false; this.ticket++
+    // its shaders may still be compiling: let that finish before letting go
+    const old = this.meshes.map(m => m.material as THREE.Material); setTimeout(() => old.forEach(m => m.dispose()), 3000)
     this.meshes = []; this.pair = []; this.inner.clear(); this.sag.set(1)
   }
 
@@ -185,7 +190,7 @@ class Item {
     this.holder.position.set(this.x.x, this.y.x, this.z.x)
     this.holder.scale.setScalar(Math.max(.0001, this.s.x))
     this.holder.rotation.y = this.r.x
-    this.holder.visible = this.ready && this.s.x > .02
+    this.holder.visible = this.warm && !this.away && this.s.x > .02
     if (this.pair.length) this.stand()
     this.m.uClip.value = this.under > 8 ? 9 : lerp(this.under, this.meta.max[1] + .1, clamp(this.together.x, 0, 1))
     this.m.uSag.value = clamp(this.sag.x, -.15, 1)
@@ -211,21 +216,23 @@ export class Stage {
   private pass = passMaterial()
   private passScene = new THREE.Scene()
   private flatCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
-  private wall: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>
   private key = new THREE.DirectionalLight('#fff', 1.7)
   private stock = new Stock()
   private stocked = ''
   private need: Item[] = []
+  private heating = false
+  private sent = new WeakSet<THREE.Texture>()
+  private tick = 0
   private actors: Actor[] = []
   private rack = new Actor()
   private names: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = []
   private blobs: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = []
   private ray = new THREE.Raycaster()
   private title: { id: string; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> } | null = null
-  private titleIn = new Spring(0, 90, .9)
-  private pages = new Spring(0, 70, .86)
-  private rackIn = new Spring(0, 80, 1)
-  private shift = new Spring(0, 70, .9)
+  private titleIn = new Spring(0, 140, .92)
+  private pages = new Spring(0, 125, .92)
+  private rackIn = new Spring(0, 140, 1)
+  private shift = new Spring(0, 120, .92)
   private yaw = 0; private yawV = 0; private rest = 0
   private list = 0; private listV = 0; private listMax = 0
   private drag: null | { id: number; x: number; y: number; t: number; dx: number; dy: number; axis: '' | 'x' | 'y'; hit: Item | null; v: number; page: number; list: number } = null
@@ -255,11 +262,15 @@ export class Stage {
   /** `lost` is called when the device takes the graphics memory back; the caller starts a new stage. */
   constructor(private canvas: HTMLCanvasElement, lost: () => void, private lite = false) {
     if (lite) this.dpr = Math.min(this.dpr, 1.5)
+    // start where this device ran well last time, and a notch above in case it was only busy
+    try { const d = Number(localStorage.getItem('wear.dpr')); if (d) this.dpr = Math.min(this.dpr, d + .15) } catch { /* private mode */ }
+    const small = lite || matchMedia('(pointer: coarse)').matches
+    if (small) this.dpr = Math.min(this.dpr, 1.75)
     const gone = () => { if (this.alive) lost() }
     canvas.addEventListener('webglcontextlost', gone); this.off.push(() => canvas.removeEventListener('webglcontextlost', gone))
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, premultipliedAlpha: false, powerPreference: 'high-performance' })
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace
-    this.renderer.shadowMap.enabled = true
+    this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.autoUpdate = false
     this.renderer.shadowMap.type = THREE.PCFShadowMap
     this.rt = new THREE.WebGLRenderTarget(4, 4, {
       type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter,
@@ -268,15 +279,11 @@ export class Stage {
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.pass); quad.frustumCulled = false
     this.passScene.add(quad)
 
-    this.wall = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-      depthTest: false, depthWrite: false,
-      vertexShader: 'void main(){ gl_Position = vec4(position.xy, 1., 1.); }',
-      fragmentShader: 'void main(){ gl_FragColor = vec4(1., 1., 1., 0.); }',
-    }))
-    this.wall.frustumCulled = false; this.wall.renderOrder = -10
-    this.scene.add(this.wall, this.key, this.key.target, this.rack.group)
+    // white with alpha 0: the glass pass leaves it untouched, so the page stays exactly #fff
+    this.renderer.setClearColor('#fff', 0)
+    this.scene.add(this.key, this.key.target, this.rack.group)
     this.key.position.set(-2.4, 4.6, 4.2); this.key.target.position.set(0, .9, 0)
-    this.key.castShadow = true; this.key.shadow.mapSize.set(lite ? 1024 : 2048, lite ? 1024 : 2048); this.key.shadow.radius = 4
+    this.key.castShadow = true; this.key.shadow.mapSize.setScalar(small ? 1024 : 2048); this.key.shadow.radius = small ? 2.2 : 4
     this.key.shadow.bias = -.0006; this.key.shadow.normalBias = .012
     Object.assign(this.key.shadow.camera, { left: -1.5, right: 1.5, top: 1.7, bottom: -1.7, near: 1, far: 12 })
     this.scene.environment = studio(this.renderer); this.scene.environmentIntensity = .95
@@ -319,6 +326,7 @@ export class Stage {
     if (!first[main].ready) await all
     if (!first.some(i => i.ready)) throw new Error('no models')
     if (!this.alive) return
+    this.need = first
     all.then(() => { if (this.alive) this.supply() })   // neighbours wait their turn
     this.resize()
     this.last = performance.now()
@@ -452,7 +460,7 @@ export class Stage {
         return
       }
       const now = performance.now(), dx = e.clientX - d.x, dy = e.clientY - d.y, step = Math.max(8, now - d.t)
-      if (!d.axis && Math.hypot(dx, dy) > 9) {
+      if (!d.axis && Math.hypot(dx, dy) > 7) {
         d.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
         if (d.hit) d.hit.pressed = false
         this.mark?.removeAttribute('data-down'); this.mark = null
@@ -547,6 +555,17 @@ export class Stage {
     }) ?? null
   }
 
+  /** One texture a frame, then the shaders in the background: new clothes never freeze a swipe. */
+  private heat() {
+    const it = this.need.find(i => i.ready && !i.warm); if (!it || this.heating) return
+    const maps = new Set(it.meshes.flatMap(m => Object.values(m.material as THREE.Material).filter((t): t is THREE.Texture => t instanceof THREE.Texture)))
+    for (const t of maps) if (!this.sent.has(t)) { this.sent.add(t); this.renderer.initTexture(t); return }
+    this.heating = true
+    this.renderer.setRenderTarget(this.rt)
+    const built = this.renderer.compileAsync(it.holder, this.cam, this.scene).catch(() => {})
+    Promise.race([built, new Promise(go => setTimeout(go, 1500))]).then(() => { this.heating = false; if (it.ready) it.warm = true })
+  }
+
   private listing() { const s = useStore.getState(); return !s.piece && (s.closet || s.screen === 'saved') }
 
   // ------------------------------------------------------------ frame
@@ -590,7 +609,7 @@ export class Stage {
 
     this.actors.forEach((a, i) => {
       const off = i - page
-      a.group.visible = Math.abs(off) < 1.02 && rack < .98
+      a.group.visible = Math.abs(off) < .995 && rack < .98
       if (!a.group.visible) { for (const it of a.items) { it.sag.set(1) } return }
       // beside the list of names the figure steps back; on a phone it goes half size
       const small = 1 - shift * (wide ? .06 : .54)
@@ -620,6 +639,9 @@ export class Stage {
     this.edges(dt, mode, page)
     this.pass.uniforms.uTime.value = this.calm ? 0 : now
 
+    this.heat()
+    // light moves slowly enough for the shadows to be redrawn every other frame
+    this.renderer.shadowMap.needsUpdate = this.tick++ % 2 === 0
     this.renderer.setRenderTarget(this.rt); this.renderer.render(this.scene, this.cam)
     this.renderer.setRenderTarget(null); this.renderer.render(this.passScene, this.flatCam)
   }
@@ -679,9 +701,11 @@ export class Stage {
       }
       // arriving from off stage: come back from below rather than from nowhere
       if (figure && it.def.worn && it.y.x < this.baseY - this.viewH * .8) it.y.set(this.baseY - this.viewH * .8)
-      const lagK = figure ? 1 : .8 + .45 * ((n * 37) % 10) / 10
-      it.x.to(x, dt * lagK); it.y.to(y, dt * lagK); it.z.to(z, dt); it.s.to(it.ready ? k : 0, dt * lagK); it.r.to(r, dt)
-      it.sag.to(it.ready ? sag : 1, dt); it.together.to(figure ? 0 : 1, dt)
+      const lagK = figure ? 1 : .9 + .3 * ((n * 37) % 10) / 10
+      it.x.to(x, dt * lagK); it.y.to(y, dt * lagK); it.z.to(z, dt); it.s.to(it.warm ? k : 0, dt * lagK); it.r.to(r, dt)
+      it.sag.to(it.warm ? sag : 1, dt); it.together.to(figure ? 0 : 1, dt)
+      const reach = figure ? 0 : it.size.length() * .55 * it.s.x
+      it.away = !figure && Math.abs(it.y.x + a.group.position.y - this.baseY) - reach > this.viewH * .53
       const own = mode === 'figure' ? twist : clamp(it.r.v * .04, -.35, .35)
       it.apply(dt, own, this.calm ? 0 : now + n)
     })
@@ -721,7 +745,9 @@ export class Stage {
       const p = this.pins.get(el.dataset.pin!); if (!p) return
       // gone before it would cross the total or the dock
       const o = Math.min(clamp((p[1] - this.head - 10) / 40, 0, 1), clamp((this.vh - EDGE - this.bar - 16 - p[1]) / 16, 0, 1))
-      el.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)`
+      const at = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)`
+      if (el.dataset.at === at) return
+      el.dataset.at = at; el.style.transform = at
       el.style.opacity = o.toFixed(2); el.style.visibility = o < .05 ? 'hidden' : 'visible'
       el.style.filter = o < .98 ? `blur(${((1 - o) * 5).toFixed(1)}px)` : ''
     })
@@ -747,14 +773,30 @@ export class Stage {
       n++
     })
     uCount.value = n
+    // the rest of the page skips the glass maths: one band in the upper half, one in the lower
+    const z = this.pass.uniforms.uZone.value.set(1, 0, 1, 0)
+    for (let i = 0; i < n; i++) {
+      const b = uBox.value[i], a = b.y - b.w - 24, c = b.y + b.w + 24
+      if (b.y < this.vh / 2) { z.x = z.y ? Math.min(z.x, a) : a; z.y = Math.max(z.y, c) } else { z.z = z.w ? Math.min(z.z, a) : a; z.w = Math.max(z.w, c) }
+    }
   }
 
-  /** Trade resolution for smoothness on slower phones. */
+  /** Trade resolution for smoothness on slower phones, within the first second of trouble. */
   private pace(raw: number) {
-    if (raw > .25) return
-    this.frames++; if (raw > .0225) this.slow++
-    if (this.frames < 90) return
-    if (this.slow > 60 && this.dpr > 1) { this.dpr = Math.max(1, this.dpr - .25); this.resize() }
-    this.frames = this.slow = 0
+    if (raw > .25 || this.settled || this.need.some(i => !i.warm)) { this.frames = this.slow = 0; return }
+    this.frames++; this.slow += raw
+    if (this.frames < 40) return
+    const mean = this.slow / this.frames; this.frames = this.slow = 0
+    if (this.before && mean > this.before.mean * .94) {
+      // fewer pixels did not help, so pixels are not what holds it back: take them back
+      this.dpr = this.before.dpr; this.before = null; this.settled = true; this.resize(); return
+    }
+    this.before = null
+    if (mean < .0195 || this.dpr <= 1) return
+    this.before = { dpr: this.dpr, mean }
+    this.dpr = Math.max(1, this.dpr * clamp(Math.sqrt(.0167 / mean), .7, .9)); this.resize()
+    try { localStorage.setItem('wear.dpr', this.dpr.toFixed(2)) } catch { /* private mode */ }
   }
+  private settled = false
+  private before: { dpr: number; mean: number } | null = null
 }
