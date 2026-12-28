@@ -20,15 +20,21 @@ export function App() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [loaded, setLoaded] = useState(0)
   const [failed, setFailed] = useState(false)
+  const [run, setRun] = useState(0)
 
   useEffect(() => {
-    let stage: Stage | undefined
+    let stage: Stage | undefined, live = true, wait = () => {}
+    // Phones take graphics memory back from pages. Start afresh, lighter, once the page is in view.
+    const lost = () => {
+      wait = () => { if (live && !document.hidden) { live = false; useStore.setState({ ready: false }); setLoaded(0); setRun(n => n + 1) } }
+      document.addEventListener('visibilitychange', wait); setTimeout(wait, 300)
+    }
     try {
-      stage = new Stage(canvas.current!)
-      stage.load(setLoaded).then(() => useStore.setState({ ready: true })).catch(e => { console.error(e); setFailed(true) })
+      stage = new Stage(canvas.current!, lost, run > 0 || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4)
+      stage.load(setLoaded).then(() => { if (live) useStore.setState({ ready: true }) }).catch(e => { if (live) { console.error(e); setFailed(true) } })
     } catch (e) { console.error(e); setFailed(true) }
-    return () => stage?.dispose()
-  }, [])
+    return () => { live = false; document.removeEventListener('visibilitychange', wait); stage?.dispose() }
+  }, [run])
 
   const person = people[s.at]
   const piece = s.piece ? pieceById.get(s.piece)! : null
@@ -36,7 +42,7 @@ export function App() {
 
   return (
     <main>
-      <canvas ref={canvas} aria-hidden="true" />
+      <canvas key={run} ref={canvas} aria-hidden="true" />
       {!s.ready && (
         <div className="boot" role="status" aria-label={failed ? 'Wear could not start' : 'Loading Wear'}>
           <b style={{ '--l': loaded } as CSSProperties} data-t="Wear">Wear</b>

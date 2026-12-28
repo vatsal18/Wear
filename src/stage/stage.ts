@@ -48,10 +48,31 @@ function unpack(mesh: THREE.Mesh): THREE.BufferGeometry {
 class Stock {
   private loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   private held = new Map<Model, Promise<Sub[]>>()
+  private busy = 0
+  private line: (() => void)[] = []
+
+  /** Mobile data drops and stalls: a few at a time, each with a time limit and more than one try. */
+  private async fetch(id: Model) {
+    if (this.busy >= 4) await new Promise<void>(go => this.line.push(go))
+    this.busy++
+    try {
+      for (let n = 0; ; n++) {
+        try {
+          const r = await fetch(`${import.meta.env.BASE_URL}models/${id}.glb?v=${__MODELS__}`, { signal: AbortSignal.timeout(25000), cache: n ? 'reload' : 'default' })
+          if (!r.ok) throw new Error(`${id}: ${r.status}`)
+          return await this.loader.parseAsync(await r.arrayBuffer(), '')
+        } catch (e) {
+          if (n === 3) throw e
+          await new Promise(go => setTimeout(go, 400 * 2 ** n))
+        }
+      }
+    } finally { this.busy--; this.line.shift()?.() }
+  }
+
   get(id: Model) {
     let p = this.held.get(id)
     if (!p) {
-      p = this.loader.loadAsync(`${import.meta.env.BASE_URL}models/${id}.glb`).then(g => {
+      p = this.fetch(id).then(g => {
         const subs: Sub[] = []
         g.scene.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) subs.push({ geometry: unpack(m), material: m.material as THREE.Material }) })
         return subs
@@ -194,6 +215,7 @@ export class Stage {
   private key = new THREE.DirectionalLight('#fff', 1.7)
   private stock = new Stock()
   private stocked = ''
+  private need: Item[] = []
   private actors: Actor[] = []
   private rack = new Actor()
   private names: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = []
@@ -230,7 +252,11 @@ export class Stage {
   private alive = true
   private off: (() => void)[] = []
 
-  constructor(private canvas: HTMLCanvasElement) {
+  /** `lost` is called when the device takes the graphics memory back; the caller starts a new stage. */
+  constructor(private canvas: HTMLCanvasElement, lost: () => void, private lite = false) {
+    if (lite) this.dpr = Math.min(this.dpr, 1.5)
+    const gone = () => { if (this.alive) lost() }
+    canvas.addEventListener('webglcontextlost', gone); this.off.push(() => canvas.removeEventListener('webglcontextlost', gone))
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace
     this.renderer.shadowMap.enabled = true
@@ -250,13 +276,19 @@ export class Stage {
     this.wall.frustumCulled = false; this.wall.renderOrder = -10
     this.scene.add(this.wall, this.key, this.key.target, this.rack.group)
     this.key.position.set(-2.4, 4.6, 4.2); this.key.target.position.set(0, .9, 0)
-    this.key.castShadow = true; this.key.shadow.mapSize.set(2048, 2048); this.key.shadow.radius = 4
+    this.key.castShadow = true; this.key.shadow.mapSize.set(lite ? 1024 : 2048, lite ? 1024 : 2048); this.key.shadow.radius = 4
     this.key.shadow.bias = -.0006; this.key.shadow.normalBias = .012
     Object.assign(this.key.shadow.camera, { left: -1.5, right: 1.5, top: 1.7, bottom: -1.7, near: 1, far: 12 })
     this.scene.environment = studio(this.renderer); this.scene.environmentIntensity = .95
 
+    this.pages.set(useStore.getState().at)
     this.bind()
     this.resize()
+    // whatever still did not arrive is asked for again, at once when the connection returns
+    const again = () => { if (!document.hidden) this.need.forEach(i => i.load()) }
+    const timer = setInterval(again, 6000)
+    addEventListener('online', again); document.addEventListener('visibilitychange', again)
+    this.off.push(() => { clearInterval(timer); removeEventListener('online', again); document.removeEventListener('visibilitychange', again) })
   }
 
   /** Loads the first look, reporting 0..1. The rest arrives as it is needed. */
@@ -300,7 +332,7 @@ export class Stage {
 
   dispose() {
     this.alive = false; cancelAnimationFrame(this.raf); this.off.forEach(f => f())
-    this.rt.dispose(); this.renderer.dispose()
+    this.rt.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss()
   }
 
   /** Bring in what the current screen can reach, let go of the rest. */
@@ -310,13 +342,15 @@ export class Stage {
     this.stocked = key
     for (const id of s.saved) if (!this.rack.items.some(i => i.def.id === id)) { const it = new Item(pieceById.get(id)!, this.stock); it.s.set(0); this.rack.add(it) }
     const need: Item[] = []
-    const near = [s.at, s.at + 1, s.at - 1]
+    // a grid needs the room: neighbours come back when it closes
+    const near = s.closet || s.screen === 'saved' ? [s.at] : [s.at, s.at + 1, s.at - 1]
     for (const i of near) for (const it of this.actors[i]?.items ?? []) if (it.def.worn || (i === s.at && (s.closet || s.piece))) need.push(it)
     if (s.screen === 'saved') need.push(...this.rack.items.filter(i => s.saved.includes(i.def.id) || i.def.id === s.piece))
     const ids = new Set(need.map(i => i.def.model))
     for (const it of [...this.actors.flatMap(a => a.items), ...this.rack.items]) if (!ids.has(it.def.model)) it.unload()
     this.stock.keep(ids)
     need.forEach(i => i.load())
+    this.need = need
   }
 
   private sign(text: string, oneLine = false) {
@@ -360,6 +394,7 @@ export class Stage {
   // ------------------------------------------------------------ layout
 
   private resize = () => {
+    if (innerWidth < 2 || innerHeight < 2) return   // a page opened in the background has no size yet
     this.vw = innerWidth; this.vh = innerHeight
     const a = this.vw / this.vh
     this.viewH = Math.max(this.vw < 700 ? 2.76 : 2.5, 1.2 / a); this.viewW = this.viewH * a

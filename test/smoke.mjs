@@ -76,4 +76,22 @@ await step('stays white whatever the device prefers', async () => {
   }
 })
 assert.deepEqual(errors, [])
+
+/** How much of the middle of the page is not white. */
+const inked = async () => {
+  const { default: sharp } = await import('sharp')
+  const px = await sharp(await p.screenshot({ clip: { x: 40, y: 200, width: 220, height: 300 } })).greyscale().raw().toBuffer()
+  return [...px].filter(v => v < 200).length / px.length
+}
+await step('clothes come back after the device takes the graphics memory', async () => {
+  await p.evaluate(() => document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
+  await p.waitForTimeout(1500); await p.waitForSelector('footer', { timeout: 30000 }); await tap('People'); await p.waitForTimeout(4000)
+  const n = await inked(); assert.ok(n > .1, 'inked ' + n)
+})
+await step('clothes arrive over a connection that keeps dropping', async () => {
+  const seen = new Set()
+  await ctx.route('**/models/*', r => seen.has(r.request().url()) ? r.continue() : (seen.add(r.request().url()), r.abort()))
+  await open(); await p.waitForTimeout(5000)
+  const n = await inked(); assert.ok(n > .1 && seen.size > 3, `inked ${n}, files ${seen.size}`)
+})
 await b.close()
