@@ -2,7 +2,7 @@
 
 Follow people for their wardrobes. Spin a look, open a piece, buy it.
 
-![Riva, Kabir, Tarini, an open coat, a wardrobe, the names](docs/screens.png)
+![Riva, her wardrobe, a saved kilt, the saved rack, the names](docs/screens.png)
 
 There are no photos of anyone: each person is an invisible figure made only of their clothes. The clothes are real garments: photo scans and detailed models with their own fabric, stitching and hardware. The room is always white.
 
@@ -39,6 +39,6 @@ The app keeps only the current person and their neighbours in memory; a look is 
 
 Follows and saves live in the browser's local storage. There is no backend yet.
 
-Garments: CC BY and CC0 models by many artists, listed in [CREDITS.md](CREDITS.md) and in the app under Names. Keep the credits if you ship them. They are stand-ins: real products need their own scans.
+Garments: CC BY and CC0 models by many artists, listed in [CREDITS.md](CREDITS.md). Keep the credits if you ship them. They are stand-ins: real products need their own scans.
 
 Type: [Basteleur](https://velvetyne.fr/fonts/basteleur/) by Keussel, SIL OFL 1.1 (`src/fonts/OFL.txt`).

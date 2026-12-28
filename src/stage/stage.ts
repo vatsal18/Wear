@@ -8,6 +8,8 @@ import { MAX, passMaterial } from './glass'
 type Sub = { geometry: THREE.BufferGeometry; material: THREE.Material }
 
 const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp
+/** Clear space at the sides of the screen, css px. Matches --edge. */
+const EDGE = 24
 const ease = (t: number) => t * t * (3 - 2 * t)
 
 /** Critically tunable spring; damping below 1 overshoots. */
@@ -208,6 +210,13 @@ export class Stage {
   private last = 0; private slow = 0; private frames = 0
   private dpr = Math.min(devicePixelRatio || 1, 2)
   private vw = 1; private vh = 1; private viewH = 2.5; private viewW = 1.2; private baseY = 1
+  private bar = 64
+  /** World units per css pixel, on the plane the clothes stand on. */
+  private u = .003
+  private inner = 1.1
+  private edge = [new Spring(0, 90, 1), new Spring(0, 90, 1)]
+  private mark: HTMLElement | null = null
+  private pins = new Map<string, [number, number]>()
   private press = new WeakMap<Element, Spring>()
   private glassOn = new WeakMap<Element, Spring>()
   private idle = 0
@@ -346,7 +355,8 @@ export class Stage {
   private resize = () => {
     this.vw = innerWidth; this.vh = innerHeight
     const a = this.vw / this.vh
-    this.viewH = Math.max(2.5, 1.2 / a); this.viewW = this.viewH * a
+    this.viewH = Math.max(this.vw < 700 ? 2.76 : 2.5, 1.2 / a); this.viewW = this.viewH * a
+    this.u = this.viewH / this.vh; this.inner = this.viewW - EDGE * 2 * this.u; this.bar = clamp(this.vw * .16, 48, 64)
     const d = this.viewH / 2 / Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2))
     this.baseY = this.viewH * (.5 - Math.max(.125, 106 / this.vh))
     this.cam.aspect = a; this.cam.position.set(0, this.baseY + .32, d); this.cam.lookAt(0, this.baseY, 0)
@@ -357,7 +367,7 @@ export class Stage {
     this.pass.uniforms.uRes.value.set(w, h); this.pass.uniforms.uDpr.value = this.dpr
     for (const n of this.names) {
       const z = -.75, k = (d - z) / d
-      const w = Math.min(this.viewW * .92, 2.5) * k
+      const w = Math.min(this.inner, 2.5) * k
       const width = Math.min(w, this.viewH * .34 / n.userData.ratio * k)
       n.scale.setScalar(width)
       const top = this.baseY + this.viewH * (this.vw < 700 ? .445 : .46) * k
@@ -386,7 +396,8 @@ export class Stage {
     on(this.canvas, 'pointerdown', e => {
       if (!this.actors.length || this.drag) return
       this.canvas.setPointerCapture(e.pointerId)
-      const got = this.hit(e.clientX, e.clientY)
+      this.mark = this.pin(e.clientX, e.clientY); this.mark?.setAttribute('data-down', '')
+      const got = this.mark ? null : this.hit(e.clientX, e.clientY)
       got?.item.poke(got.h)
       if (got) navigator.vibrate?.(6)
       this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), dx: 0, dy: 0, axis: '', hit: got?.item ?? null, v: 0, page: this.pages.x, list: this.list }
@@ -395,13 +406,14 @@ export class Stage {
     on(this.canvas, 'pointermove', e => {
       const d = this.drag
       if (!d || e.pointerId !== d.id) {
-        if (!d && e.pointerType === 'mouse' && this.actors.length) this.canvas.style.cursor = this.hit(e.clientX, e.clientY) ? 'pointer' : 'grab'
+        if (!d && e.pointerType === 'mouse' && this.actors.length) this.canvas.style.cursor = this.pin(e.clientX, e.clientY) || this.hit(e.clientX, e.clientY) ? 'pointer' : 'grab'
         return
       }
       const now = performance.now(), dx = e.clientX - d.x, dy = e.clientY - d.y, step = Math.max(8, now - d.t)
       if (!d.axis && Math.hypot(dx, dy) > 9) {
         d.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
         if (d.hit) d.hit.pressed = false
+        this.mark?.removeAttribute('data-down'); this.mark = null
       }
       if (d.axis === 'x') {
         const k = (dx - d.dx) * .0095
@@ -427,8 +439,10 @@ export class Stage {
       if (!d || e.pointerId !== d.id) return
       this.drag = null
       if (d.hit) d.hit.pressed = false
+      const mark = this.mark; this.mark = null; mark?.removeAttribute('data-down')
       const s = useStore.getState()
       if (e.type === 'pointercancel') { this.pageDrag = null; return }
+      if (!d.axis && mark) { mark.click(); return }
       if (!d.axis) { if (d.hit && !s.piece) s.open(d.hit.def.id); return }
       if (d.axis === 'y') {
         if (this.listing()) this.listV = -d.v / this.vh * this.viewH
@@ -468,11 +482,26 @@ export class Stage {
         const it = this.active().items.find(i => i.def.id === s.piece)
         if (it && s.screen !== 'saved') this.leaving = { it, t: 0 }
       }
+      if (s.saved !== p.saved && !(s.piece && s.saved.length > p.saved.length)) {
+        // a piece on the grid twirls onto the rack; one that is taken off shivers
+        const on = s.saved.length > p.saved.length, id = on ? s.saved.find(x => !p.saved.includes(x)) : p.saved.find(x => !s.saved.includes(x))
+        const it = this.active().items.find(i => i.def.id === id)
+        if (it) { it.r.v += on ? 17 : 6; it.s.v += on ? it.s.x * 2.6 : 0; it.y.v += on ? .9 : -.25 }
+      }
       if (s.following.length > p.following.length) {
         for (const it of this.actors[s.at]?.items ?? []) if (it.def.worn) it.y.v += .5
         this.actors[s.at].yaw.v += 9
       }
     }))
+  }
+
+  /** The rack mark under a finger, if any. */
+  private pin(x: number, y: number) {
+    if (!this.listing()) return null
+    return [...document.querySelectorAll<HTMLElement>('[data-pin]')].find(el => {
+      if (el.style.visibility === 'hidden') return false
+      const b = el.getBoundingClientRect(); return x > b.left && x < b.right && y > b.top && y < b.bottom
+    }) ?? null
   }
 
   private listing() { const s = useStore.getState(); return !s.piece && (s.closet || s.screen === 'saved') }
@@ -521,10 +550,10 @@ export class Stage {
       a.group.visible = Math.abs(off) < 1.02 && rack < .98
       if (!a.group.visible) { for (const it of a.items) { it.sag.set(1) } return }
       // beside the list of names the figure steps back; on a phone it goes half size
-      const small = 1 - shift * (wide ? .06 : .5)
+      const small = 1 - shift * (wide ? .06 : .54)
       a.group.scale.setScalar(small)
       a.group.position.y = -off * this.viewH - rack * this.viewH * 1.2 + shift * (wide ? .05 : this.baseY - .47)
-      a.group.position.x = shift * this.viewW * (wide ? .2 : .29)
+      a.group.position.x = shift * this.viewW * (wide ? .2 : .25)
       const here = i === s.at && !saved
       this.pose(a, here ? mode : 'figure', dt, now, off, here ? sway : 0)
       const name = this.names[i].material
@@ -545,6 +574,7 @@ export class Stage {
 
     this.caption(dt)
     this.panes(dt)
+    this.edges(dt, mode, page)
     this.pass.uniforms.uTime.value = this.calm ? 0 : now
 
     this.renderer.setRenderTarget(this.rt); this.renderer.render(this.scene, this.cam)
@@ -561,8 +591,10 @@ export class Stage {
 
     // grid metrics, in world units
     const wide = this.vw / this.vh > .8
-    const cols = wide ? 4 : 2, W = Math.min(this.viewW, wide ? 3.1 : 2) * .94, cw = W / cols, ch = cw * (wide ? 1.12 : 1.14)
-    const topPad = this.viewH * (a === this.rack ? .2 : .115), botPad = this.viewH * .15
+    const cols = wide ? 4 : 2, gap = 28 * this.u, cw = (Math.min(this.inner, wide ? 3.1 : 2) + gap) / cols, cell = cw - gap
+    // each row: the piece, its mark, then air
+    const tall = cell * 1.06, ch = tall + 78 * this.u
+    const topPad = (a === this.rack ? EDGE * 2 + clamp(this.vw * .105, 36, 60) * 1.15 : EDGE + 8) * this.u, botPad = (EDGE * 1.5 + this.bar) * this.u
     if (mode === 'closet') this.listMax = Math.max(0, Math.ceil(list.length / cols) * ch + topPad + botPad - this.viewH)
     const topY = this.baseY + this.viewH / 2 - topPad
 
@@ -576,15 +608,16 @@ export class Stage {
         if (!it.def.worn) { sag = 1; y = it.centre.y }
       } else if (mode === 'closet') {
         if (i < 0) { k = 0; sag = 1 } else {
-          const c = i % cols, row = Math.floor(i / cols), inRow = Math.min(cols, wide ? cols : cols)
-          x = (c - (inRow - 1) / 2) * cw
-          y = topY - (row + .5) * ch + this.list
-          z = 0; k = Math.min(cw * .92 / it.solo.x, ch * .9 / it.solo.y, it.size.y < .1 && it.size.x < .1 ? 6 : 3.2) * (it.soft ? 1 : .86)
+          x = (i % cols - (cols - 1) / 2) * cw
+          const top = topY - Math.floor(i / cols) * ch + this.list
+          y = top - tall / 2
+          this.pins.set(it.def.id, [this.vw / 2 + x / this.u, (this.baseY + this.viewH / 2 - top + tall) / this.u + 26])
+          z = 0; k = Math.min(cell * .97 / Math.max(it.solo.x, Math.hypot(it.solo.x, it.solo.z) * .94), tall / it.solo.y, it.size.y < .1 && it.size.x < .1 ? 6 : 3.2) * (it.soft ? 1 : .86)
           r = this.yaw + it.face + (this.calm ? 0 : Math.sin(now * .7 + n * 1.3) * .32)
         }
       } else if (it.def.id === s.piece) {
         const room = this.viewH * (this.vh < 620 ? .54 : .62)
-        k = Math.min(Math.min(this.viewW, 2.3) * (it.soft ? .92 : .8) / Math.max(it.solo.x, Math.hypot(it.solo.x, it.solo.z) * .82), room / it.solo.y, 7.5)
+        k = Math.min(Math.min(this.inner, 2.1) * (it.soft ? 1 : .9) / Math.max(it.solo.x, Math.hypot(it.solo.x, it.solo.z) * .82), room / it.solo.y, 7.5)
         x = 0; y = this.restY(); z = .1; r = this.yaw + it.face + sway * 1.6
         // dragging the price turns it all the way round, one last look
         r += s.pump * 6.28318
@@ -593,7 +626,7 @@ export class Stage {
           // let the air out, slip down to the rack, refill
           const L = this.leaving; L.t += dt
           if (L.t < .34) sag = 1
-          else if (L.t < .62) { sag = 1; y = this.baseY - this.viewH * .46; k = .06 }
+          else if (L.t < .62) { sag = 1; x = Math.min(this.viewW / 2 - (EDGE + this.bar / 2) * this.u, (210 - this.bar / 2) * this.u); y = this.baseY - this.viewH / 2 + (EDGE + this.bar / 2) * this.u; k = .05 }
           else { this.leaving = null; it.x.set(0); it.y.set(this.restY()); it.s.set(0); it.sag.set(1) }
         }
       } else {
@@ -624,11 +657,29 @@ export class Stage {
     }
     const t = this.title; if (!t) return
     const k = this.titleIn.to(id ? 1 : 0, dt), z = -.9, d = this.cam.position.z, f = (d - z) / d, ratio = t.mesh.userData.ratio
-    const w = Math.min(this.viewW * .9 * f, this.viewH * (this.vw / this.vh > .8 ? .24 : .4) * f / ratio)
+    const w = Math.min(this.inner * f, this.viewH * (this.vw / this.vh > .8 ? .24 : .4) * f / ratio)
     t.mesh.visible = k > .01
     t.mesh.material.opacity = clamp(k, 0, 1)
     t.mesh.scale.setScalar(w)
     t.mesh.position.set(0, this.baseY + this.viewH * .445 * f - w * ratio / 2 - (1 - k) * .35, z)
+  }
+
+  /** Blur towards an edge only while there is more beyond it, and carry the rack marks along. */
+  private edges(dt: number, mode: string, page: number) {
+    const e = this.pass.uniforms.uEdge.value as THREE.Vector4, list = mode === 'closet'
+    const moving = mode === 'figure' ? clamp(Math.abs(page - Math.round(page)) * 7, 0, 1) : 0
+    const top = this.edge[0].to(list ? clamp(this.list / (34 * this.u), 0, 1) : moving, dt), bot = this.edge[1].to(list ? clamp((this.listMax - this.list) / (34 * this.u), 0, 1) : moving, dt)
+    const head = useStore.getState().screen === 'saved' && list ? EDGE * 2 + 84 : 104, foot = EDGE + this.bar + 76
+    e.set(clamp(top, 0, 1), clamp(bot, 0, 1), head, foot)
+    if (!list) return
+    document.querySelectorAll<HTMLElement>('[data-pin]').forEach(el => {
+      const p = this.pins.get(el.dataset.pin!); if (!p) return
+      // gone before it would cross the total or the dock
+      const o = Math.min(clamp((p[1] - (head - 60)) / 44, 0, 1), clamp((this.vh - EDGE - this.bar - 16 - p[1]) / 44, 0, 1))
+      el.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)`
+      el.style.opacity = o.toFixed(2); el.style.visibility = o < .05 ? 'hidden' : 'visible'
+      el.style.filter = o < .98 ? `blur(${((1 - o) * 5).toFixed(1)}px)` : ''
+    })
   }
 
   /** Hand the interface's boxes to the glass pass. */

@@ -42,8 +42,21 @@ await step('swipe up turns to the next person', async () => { await swipe(20, 45
 await step('follow', async () => { await tap('Follow Kabir'); assert.equal(await p.getByRole('button', { name: 'Follow Kabir' }).getAttribute('aria-pressed'), 'true') })
 await step('wardrobe opens, a piece opens from the grid', async () => {
   await tap("Kabir's wardrobe"); await p.waitForTimeout(4500)
-  await p.mouse.click(80, 150); await title('Wool overcoat')
+  // the rack mark under a piece saves it, shows it, and a second tap takes it off
+  const mark = p.locator('[data-pin]').first(), b = await mark.boundingBox(), at = [b.x + b.width / 2, b.y + b.height / 2]
+  await p.mouse.click(...at); assert.equal(await mark.getAttribute('aria-pressed'), 'true')
+  assert.equal(await p.getByRole('button', { name: 'Saved, 2' }).count(), 1)
+  await p.mouse.click(...at); assert.equal(await mark.getAttribute('aria-pressed'), 'false')
+  await p.mouse.click(80, 100); await title('Wool overcoat')
   await tap('Close'); await tap('Close wardrobe')
+})
+await step('everything keeps clear of the edges', async () => {
+  for (const w of [300, 340, 390]) {
+    await p.setViewportSize({ width: w, height: 640 })
+    const bad = await p.evaluate(() => [...document.querySelectorAll('footer .row > *')].map(e => e.getBoundingClientRect()).filter(r => r.left < 23.5 || r.right > innerWidth - 23.5 || r.width < 40).length)
+    assert.equal(bad, 0, 'width ' + w)
+  }
+  await p.setViewportSize({ width: 300, height: 640 })
 })
 await step('names: search and enter', async () => {
   await tap('Names'); await p.fill('#find', 'racer'); await p.press('#find', 'Enter'); await title('Dax')

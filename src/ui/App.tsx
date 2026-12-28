@@ -1,9 +1,19 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { money, people, pieceById } from '../data'
 import { Stage } from '../stage/stage'
 import { useStore, type Screen } from '../store'
 import { Buy } from './Buy'
 import { Back, Closet, Fit, Follow, Hanger, Lens, Names } from './icons'
+
+const calm = matchMedia('(prefers-reduced-motion: reduce)')
+/** The mark answers a toggle: it swings when something goes on, shrugs when it comes off. */
+const kick = (el: Element | null, on: boolean) => {
+  if (!el || calm.matches) return
+  el.animate(on
+    ? [{ transform: 'none' }, { transform: 'translateY(3px) scale(1.22,.74)', offset: .18 }, { transform: 'rotate(-20deg) scale(.94,1.1)', offset: .4 }, { transform: 'rotate(13deg)', offset: .62 }, { transform: 'rotate(-6deg)', offset: .82 }, { transform: 'none' }]
+    : [{ transform: 'none' }, { transform: 'translateX(-4px) rotate(-6deg)' }, { transform: 'translateX(4px) rotate(6deg)' }, { transform: 'translateX(-2px)' }, { transform: 'none' }],
+  { duration: on ? 760 : 340, easing: 'ease-out' })
+}
 
 export function App() {
   const s = useStore()
@@ -46,19 +56,14 @@ export function App() {
             <div className="row">
               <button className="round" data-glass="1" aria-label="Close" onClick={s.back}><Back /></button>
               <Buy piece={piece} />
-              <button className="round" data-glass="1" aria-label="Save" aria-pressed={s.saved.includes(piece.id)} onClick={() => { s.save(piece.id); navigator.vibrate?.(10) }}><Hanger /></button>
+              <Toggle label="Save" on={s.saved.includes(piece.id)} flip={() => s.save(piece.id)}><Hanger on={s.saved.includes(piece.id)} /></Toggle>
             </div>
           ) : (
             <div className="row">
-              {s.screen === 'feed' && (
-                <button className="round" data-glass="1" aria-label={`Follow ${person.name}`} aria-pressed={s.following.includes(person.id)}
-                  onClick={() => { s.follow(person.id); navigator.vibrate?.(10) }}><Follow on={s.following.includes(person.id)} /></button>
+              {s.screen === 'feed' && !s.closet && (
+                <Toggle key={person.id} label={`Follow ${person.name}`} on={s.following.includes(person.id)} flip={() => s.follow(person.id)}><Follow on={s.following.includes(person.id)} /></Toggle>
               )}
-              <nav className="dock" data-glass="1">
-                <Tab to="feed" label="People" now={s.screen}><Fit /></Tab>
-                <Tab to="index" label="Names" now={s.screen}><Names /></Tab>
-                <Tab to="saved" label="Saved" now={s.screen}><Hanger /></Tab>
-              </nav>
+              <Dock />
               {s.screen === 'feed' && (s.closet
                 ? <button className="round" data-glass="1" aria-label="Close wardrobe" onClick={s.back}><Back /></button>
                 : <button className="round" data-glass="1" aria-label={`${person.name}'s wardrobe`} onClick={s.openCloset}><Closet /></button>)}
@@ -70,11 +75,33 @@ export function App() {
   )
 }
 
-function Tab({ to, label, now, children }: { to: Screen; label: string; now: Screen; children: React.ReactNode }) {
-  const go = useStore(s => s.go), saved = useStore(s => s.saved.length)
+/** A round control with a state: ink floods the glass when it is on. */
+function Toggle({ label, on, flip, children }: { label: string; on: boolean; flip(): void; children: ReactNode }) {
+  const mark = useRef<HTMLSpanElement>(null)
   return (
-    <button aria-label={to === 'saved' && saved ? `${label}, ${saved}` : label} aria-current={to === now ? 'page' : undefined}
-      key={to === 'saved' ? saved : to} className={to === 'saved' && saved ? 'landed' : undefined} onClick={() => go(to)}>{children}</button>
+    <button className="round toggle" data-glass="1" aria-label={label} aria-pressed={on}
+      onClick={() => { flip(); kick(mark.current, !on); navigator.vibrate?.(on ? 6 : [10, 50, 14]) }}><span ref={mark}>{children}</span></button>
+  )
+}
+
+const tabs: { to: Screen; label: string }[] = [{ to: 'index', label: 'Names' }, { to: 'feed', label: 'People' }, { to: 'saved', label: 'Saved' }]
+
+/** The ink drop runs to the open tab, its leading edge first. */
+function Dock() {
+  const { screen, go, saved } = useStore()
+  const at = tabs.findIndex(t => t.to === screen), was = useRef(at), way = useRef('right')
+  if (was.current !== at) { way.current = at > was.current ? 'right' : 'left'; was.current = at }
+  const rack = useRef<HTMLSpanElement>(null), n = useRef(saved.length)
+  useEffect(() => { if (n.current !== saved.length) { kick(rack.current, saved.length > n.current); n.current = saved.length } }, [saved.length])
+  return (
+    <nav className="dock" data-glass="1">
+      <i className="drop" data-way={way.current} style={{ '--at': at } as CSSProperties} />
+      {tabs.map(({ to, label }) => (
+        <button key={to} aria-label={to === 'saved' && saved.length ? `${label}, ${saved.length}` : label} aria-current={to === screen ? 'page' : undefined} onClick={() => go(to)}>
+          {to === 'index' ? <Names /> : to === 'feed' ? <Fit /> : <span ref={rack}><Hanger on={saved.length > 0} /></span>}
+        </button>
+      ))}
+    </nav>
   )
 }
 
@@ -94,7 +121,19 @@ function Index() {
   }, [])
   useEffect(() => { if (q && found[0]) person(found[0].i) }, [q])
 
+  /** Names soften line by line as they near the search field and the dock. */
+  const soften = () => {
+    const box = list.current; if (!box) return
+    box.querySelectorAll<HTMLElement>('[data-i]').forEach(el => {
+      const y = el.offsetTop + el.offsetHeight * .4 - box.scrollTop
+      const k = Math.max(0, 1 - Math.max(0, Math.min(y - 90, box.clientHeight - 110 - y)) / 110)
+      el.style.filter = k > .02 ? `blur(${(k * k * 9).toFixed(1)}px)` : ''
+    })
+  }
+  useEffect(() => { soften(); addEventListener('resize', soften); return () => removeEventListener('resize', soften) }, [found])
+
   const scrolled = () => {
+    soften()
     const box = list.current!, mid = box.scrollTop + box.clientHeight / 2
     let best = at, d = 1e9
     box.querySelectorAll<HTMLElement>('[data-i]').forEach(el => {
@@ -116,17 +155,30 @@ function Index() {
           </button>
         ))}
         {!found.length && <p>No one yet</p>}
-        <a href="./credits.html" target="_blank" rel="noopener">Garment credits</a>
       </div>
     </section>
   )
 }
 
-/** Names for the things in the 3D grid, for keyboards and screen readers. */
+/**
+ * The rack marks under the pieces in the 3D grid. The stage places them each frame and passes taps on,
+ * so a scroll can start anywhere. The open buttons are for keyboards and screen readers.
+ */
 function Grid() {
   const { screen, at, saved, open } = useStore()
   const list = screen === 'saved' ? saved.map(id => pieceById.get(id)!) : people[at].pieces
-  return <div className="sr">{list.map(p => <button key={p.id} onClick={() => open(p.id)}>{p.name}, {money(p.price)}</button>)}</div>
+  return <>
+    <div className="sr">{list.map(p => <button key={p.id} onClick={() => open(p.id)}>{p.name}, {money(p.price)}</button>)}</div>
+    <div className="marks">{list.map(p => <Pin key={p.id} id={p.id} name={p.name} on={saved.includes(p.id)} />)}</div>
+  </>
+}
+
+function Pin({ id, name, on }: { id: string; name: string; on: boolean }) {
+  const save = useStore(s => s.save), mark = useRef<HTMLSpanElement>(null)
+  return (
+    <button data-pin={id} aria-label={`Save ${name}`} aria-pressed={on}
+      onClick={() => { save(id); kick(mark.current, !on); navigator.vibrate?.(on ? 6 : [10, 50, 14]) }}><span ref={mark}><Hanger on={on} /></span></button>
+  )
 }
 
 function Total() {
