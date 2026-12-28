@@ -74,7 +74,8 @@ export const passMaterial = () => new THREE.ShaderMaterial({
       e2 = e2 * e2 * (3. - 2. * e2) * uEdge.xy;
       float edge = max(e2.x, e2.y), blur = edge * edge * 26. * uDpr;
       vec3 c = blur > .6 ? soft(vUv, blur) : seen(vUv, 0.);
-      c = mix(c, vec3(1.), edge * edge * .5);
+      // the total sits on the top band: clear the page behind it
+      c = mix(c, vec3(1.), max(edge * edge * .5, smoothstep(.15, .72, e2.x) * .9));
       vec3 f = field(px);
       float cover = clamp(.5 - f.x * uDpr, 0., 1.) * f.y;
       if (cover > 0.) {

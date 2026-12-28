@@ -599,7 +599,7 @@ export class Stage {
     const cols = wide ? 4 : 2, gap = 28 * this.u, cw = (Math.min(this.inner, wide ? 3.1 : 2) + gap) / cols, cell = cw - gap
     // each row: the piece, its mark, then air
     const tall = cell * 1.06, ch = tall + 78 * this.u
-    const topPad = (a === this.rack ? EDGE * 2 + clamp(this.vw * .105, 36, 60) * 1.15 : EDGE + 8) * this.u, botPad = (EDGE * 1.5 + this.bar) * this.u
+    const topPad = (EDGE * 2 + clamp(this.vw * .105, 36, 60) * 1.15) * this.u, botPad = (EDGE * 1.5 + this.bar) * this.u
     if (mode === 'closet') this.listMax = Math.max(0, Math.ceil(list.length / cols) * ch + topPad + botPad - this.viewH)
     const topY = this.baseY + this.viewH / 2 - topPad
 
@@ -674,7 +674,7 @@ export class Stage {
     const e = this.pass.uniforms.uEdge.value as THREE.Vector4, list = mode === 'closet'
     const moving = mode === 'figure' ? clamp(Math.abs(page - Math.round(page)) * 7, 0, 1) : 0
     const top = this.edge[0].to(list ? clamp(this.list / (34 * this.u), 0, 1) : moving, dt), bot = this.edge[1].to(list ? clamp((this.listMax - this.list) / (34 * this.u), 0, 1) : moving, dt)
-    const head = useStore.getState().screen === 'saved' && list ? EDGE * 2 + 84 : 104, foot = EDGE + this.bar + 76
+    const head = list ? EDGE * 2 + 84 : 104, foot = EDGE + this.bar + 76
     e.set(clamp(top, 0, 1), clamp(bot, 0, 1), head, foot)
     if (!list) return
     document.querySelectorAll<HTMLElement>('[data-pin]').forEach(el => {

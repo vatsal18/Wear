@@ -48,8 +48,7 @@ export function App() {
         <h1 className="sr" aria-live="polite">{piece ? piece.name : s.screen === 'saved' ? 'Saved' : person.name}</h1>
         {figure && <div className="sr">{person.pieces.filter(p => p.worn).map(p => <button key={p.id} onClick={() => s.open(p.id)}>{p.name}</button>)}</div>}
         {s.screen === 'index' && <Index />}
-        {s.screen === 'saved' && !piece && <Total />}
-        {(s.closet || s.screen === 'saved') && !piece && <Grid />}
+        {(s.closet || s.screen === 'saved') && !piece && <><Total key={s.screen} /><Grid /></>}
 
         <footer>
           {piece ? (
@@ -181,9 +180,11 @@ function Pin({ id, name, on }: { id: string; name: string; on: boolean }) {
   )
 }
 
+/** What everything on the grid comes to: the whole wardrobe, or what is saved. */
 function Total() {
-  const saved = useStore(s => s.saved)
-  const sum = saved.reduce((n, id) => n + pieceById.get(id)!.price, 0)
+  const { screen, at, saved } = useStore()
+  const list = screen === 'saved' ? saved.map(id => pieceById.get(id)!) : people[at].pieces
+  const sum = list.reduce((n, p) => n + p.price, 0)
   const [n, setN] = useState(sum)
   const from = useRef(0)
   useEffect(() => {
@@ -194,5 +195,5 @@ function Total() {
     }
     raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf)
   }, [sum])
-  return <header className="total">{saved.length ? money(n) : 'Nothing saved'}</header>
+  return <header className="total">{list.length ? money(n) : 'Nothing saved'}</header>
 }
