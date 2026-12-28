@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { money, people, pieceById } from '../data'
 import { Stage } from '../stage/stage'
-import { mood, useStore, type Screen } from '../store'
+import { useStore, type Screen } from '../store'
 import { Buy } from './Buy'
 import { Back, Closet, Fit, Follow, Hanger, Lens, Names } from './icons'
 
@@ -20,15 +20,17 @@ export function App() {
     return () => stage?.dispose()
   }, [])
 
-  const { ground, ink } = mood(s)
-  useEffect(() => { document.querySelector('meta[name=theme-color]')?.setAttribute('content', ground) }, [ground])
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', s.dark)
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', s.dark ? '#000' : '#fff')
+  }, [s.dark])
 
   const person = people[s.at]
   const piece = s.piece ? pieceById.get(s.piece)! : null
   const figure = s.ready && s.screen === 'feed' && !piece && !s.closet
 
   return (
-    <main style={{ '--ground': ground, '--ink': ink } as CSSProperties}>
+    <main>
       <canvas ref={canvas} aria-hidden="true" />
       {!s.ready && (
         <div className="boot" role="status" aria-label={failed ? 'Wear could not start' : 'Loading Wear'}>
@@ -119,6 +121,7 @@ function Index() {
           </button>
         ))}
         {!found.length && <p>No one yet</p>}
+        <a href="./credits.html" target="_blank" rel="noopener">Garment credits</a>
       </div>
     </section>
   )

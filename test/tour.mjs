@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 const { chromium } = createRequire(import.meta.url)('playwright')
 const [dir, size, ...steps] = process.argv.slice(2), [w, h] = size.split('x').map(Number)
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
-const p = await b.newPage({ viewport: { width: w, height: h } })
+const p = await b.newPage({ viewport: { width: w, height: h }, colorScheme: process.env.DARK ? 'dark' : 'light' })
 p.on('console', m => ['error', 'warning'].includes(m.type()) && !/GPU stall|swiftshader/i.test(m.text()) && console.log(m.type(), m.text().slice(0, 900)))
 p.on('pageerror', e => console.log('PAGEERROR', e.message))
 await p.goto(process.env.URL ?? 'http://localhost:4173/')

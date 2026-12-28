@@ -1,6 +1,6 @@
 node_modules
 dist
 .DS_Store
-pipeline/raw
+pipeline/fitted
 __pycache__
 test/shots

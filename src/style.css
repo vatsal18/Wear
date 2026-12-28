@@ -1,7 +1,10 @@
 @font-face { font-family: Basteleur; src: url(./fonts/basteleur-bold.woff2) format('woff2'); font-display: block; }
 
+:root { --ground: #fff; --ink: #000; color-scheme: light; }
+:root.dark { --ground: #000; --ink: #fff; color-scheme: dark; }
+
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
-html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: #7c0d17; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--ground); }
 body { font: 600 16px/1.2 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
 button, input { font: inherit; color: inherit; background: none; border: 0; padding: 0; }
 button { cursor: pointer; touch-action: manipulation; }
@@ -66,6 +69,7 @@ footer { position: absolute; inset: auto 0 0; padding: 0 16px calc(env(safe-area
 .names::-webkit-scrollbar { display: none; }
 .names button { display: block; text-align: left; scroll-snap-align: center; font: 400 clamp(54px, 15.5vw, 124px)/1 Basteleur, serif; margin-bottom: .16em; opacity: .34; transition: opacity .3s, translate .5s cubic-bezier(.3, 1.4, .5, 1); }
 .names button[aria-current=true] { opacity: 1; translate: 6px 0; }
+.names a { display: inline-block; margin-top: 40px; padding: 12px 0; font-size: 15px; color: inherit; text-underline-offset: 4px; }
 .names small { display: block; font: 600 15px/20px system-ui, sans-serif; padding-left: 4px; opacity: 0; transition: opacity .3s; }
 .names button[aria-current=true] small { opacity: 1; }
 

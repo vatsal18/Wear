@@ -1,2 +1,2 @@
 { "name": "Wear", "short_name": "Wear", "start_url": "./", "display": "standalone", "orientation": "portrait",
-  "background_color": "#7c0d17", "theme_color": "#7c0d17", "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }] }
+  "background_color": "#ffffff", "theme_color": "#ffffff", "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }] }

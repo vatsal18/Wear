@@ -20,11 +20,11 @@ const step = async (name, f) => { await f(); console.log('ok', name) }
 
 await open(); await title('Riva')
 await p.waitForTimeout(5000)
-await step('tap a garment opens it', async () => { await p.mouse.click(150, 270); await title('Mirror puffer') })
-await step('swipe moves to the next piece', async () => { await swipe(150, 400, 150, 150); await title('Patent flares') })
+await step('tap a garment opens it', async () => { await p.mouse.click(150, 270); await title('Leather biker') })
+await step('swipe moves to the next piece', async () => { await swipe(150, 400, 150, 150); await title('Strapped kilt') })
 await step('save persists', async () => {
   await tap('Save')
-  assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage['wear.v1']).saved), ['riva-1'])
+  assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage['wear.v2']).saved), ['riva/kilt'])
 })
 await step('a tap on the buy handle does not leave', async () => {
   const pop = p.waitForEvent('popup', { timeout: 1200 }).then(() => true, () => false)
@@ -35,22 +35,30 @@ await step('a full drag opens the retailer', async () => {
   const t = await p.locator('.buy').boundingBox(), y = t.y + t.height / 2
   const pop = p.waitForEvent('popup', { timeout: 5000 })
   await swipe(t.x + 30, y, t.x + t.width - 8, y)
-  assert.match((await pop).url(), /Patent%20flares/)
+  assert.match((await pop).url(), /Strapped%20kilt/)
 })
 await step('close', async () => { await tap('Close'); await title('Riva') })
 await step('swipe up turns to the next person', async () => { await swipe(20, 450, 20, 150); await title('Kabir') })
 await step('follow', async () => { await tap('Follow Kabir'); assert.equal(await p.getByRole('button', { name: 'Follow Kabir' }).getAttribute('aria-pressed'), 'true') })
 await step('wardrobe opens, a piece opens from the grid', async () => {
   await tap("Kabir's wardrobe"); await p.waitForTimeout(4500)
-  await p.mouse.click(80, 150); await title('Butter leather coat')
+  await p.mouse.click(80, 150); await title('Wool overcoat')
   await tap('Close'); await tap('Close wardrobe')
 })
 await step('names: search and enter', async () => {
   await tap('Names'); await p.fill('#find', 'racer'); await p.press('#find', 'Enter'); await title('Dax')
 })
 await step('saved shows the total', async () => {
-  await tap('Saved, 1'); await p.waitForFunction(() => document.querySelector('.total')?.textContent === '₹38,900', null, { timeout: 8000 })
+  await tap('Saved, 1'); await p.waitForFunction(() => document.querySelector('.total')?.textContent === '₹28,900', null, { timeout: 8000 })
 })
 await step('state survives a reload', async () => { await open(); assert.equal(await p.getByRole('button', { name: 'Saved, 1' }).count(), 1) })
+await step('black and white follow the device, live', async () => {
+  const { default: sharp } = await import('sharp')
+  for (const [mode, want] of [['dark', 0], ['light', 255], ['dark', 0]]) {
+    await p.emulateMedia({ colorScheme: mode }); await p.waitForTimeout(900)
+    const px = await sharp(await p.screenshot({ clip: { x: 2, y: 300, width: 8, height: 8 } })).removeAlpha().raw().toBuffer()
+    assert.ok([...px].every(v => Math.abs(v - want) <= 1), `${mode}: ${[...px.slice(0, 3)]}`)
+  }
+})
 assert.deepEqual(errors, [])
 await b.close()
