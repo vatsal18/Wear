@@ -5,7 +5,6 @@ export type Screen = 'feed' | 'index' | 'saved'
 
 interface State {
   ready: boolean
-  dark: boolean
   screen: Screen
   /** Index into people. */
   at: number
@@ -40,7 +39,7 @@ const toggle = (list: string[], id: string) => list.includes(id) ? list.filter(x
 const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n))
 
 export const useStore = create<State>((set, get) => ({
-  ready: false, dark: false, screen: 'feed', at: 0, closet: false, piece: null, pump: 0, ...load(),
+  ready: false, screen: 'feed', at: 0, closet: false, piece: null, pump: 0, ...load(),
 
   go: screen => set({ screen, piece: null, closet: false, pump: 0 }),
   person: i => set({ at: clamp(i, 0, people.length - 1) }),
@@ -78,14 +77,3 @@ export function visiblePieces(s: Pick<State, 'screen' | 'closet' | 'at' | 'saved
   const all = people[s.at].pieces
   return s.closet || (s.piece && !pieceById.get(s.piece)!.worn) ? all : all.filter(p => p.worn)
 }
-
-/** Black or white, as the device asks. A host page can force it with data-theme on the root. */
-const media = matchMedia('(prefers-color-scheme: dark)')
-export const isDark = () => {
-  const forced = document.documentElement.dataset.theme
-  return forced === 'dark' || (forced !== 'light' && media.matches)
-}
-const retheme = () => { if (useStore.getState().dark !== isDark()) useStore.setState({ dark: isDark() }) }
-media.addEventListener('change', retheme)
-new MutationObserver(retheme).observe(document.documentElement, { attributeFilter: ['data-theme'] })
-useStore.setState({ dark: isDark() })

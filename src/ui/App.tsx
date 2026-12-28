@@ -20,11 +20,6 @@ export function App() {
     return () => stage?.dispose()
   }, [])
 
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', s.dark)
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', s.dark ? '#000' : '#fff')
-  }, [s.dark])
-
   const person = people[s.at]
   const piece = s.piece ? pieceById.get(s.piece)! : null
   const figure = s.ready && s.screen === 'feed' && !piece && !s.closet

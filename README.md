@@ -2,9 +2,9 @@
 
 Follow people for their wardrobes. Spin a look, open a piece, buy it.
 
-![Tarini, a coat, a wardrobe in light mode; Riva, a kilt, the index in dark](docs/screens.png)
+![Riva, Kabir, Tarini, an open coat, a wardrobe, the names](docs/screens.png)
 
-There are no photos of anyone: each person is an invisible figure made only of their clothes. The clothes are real garments: photo scans and detailed models with their own fabric, stitching and hardware. The room is white in light mode and black in dark mode, following the device.
+There are no photos of anyone: each person is an invisible figure made only of their clothes. The clothes are real garments: photo scans and detailed models with their own fabric, stitching and hardware. The room is always white.
 
 | Do | Get |
 | --- | --- |

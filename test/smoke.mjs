@@ -52,9 +52,9 @@ await step('saved shows the total', async () => {
   await tap('Saved, 1'); await p.waitForFunction(() => document.querySelector('.total')?.textContent === '₹28,900', null, { timeout: 8000 })
 })
 await step('state survives a reload', async () => { await open(); assert.equal(await p.getByRole('button', { name: 'Saved, 1' }).count(), 1) })
-await step('black and white follow the device, live', async () => {
+await step('stays white whatever the device prefers', async () => {
   const { default: sharp } = await import('sharp')
-  for (const [mode, want] of [['dark', 0], ['light', 255], ['dark', 0]]) {
+  for (const [mode, want] of [['dark', 255], ['light', 255]]) {
     await p.emulateMedia({ colorScheme: mode }); await p.waitForTimeout(900)
     const px = await sharp(await p.screenshot({ clip: { x: 2, y: 300, width: 8, height: 8 } })).removeAlpha().raw().toBuffer()
     assert.ok([...px].every(v => Math.abs(v - want) <= 1), `${mode}: ${[...px.slice(0, 3)]}`)

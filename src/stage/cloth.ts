@@ -19,9 +19,6 @@ export const motion = (soft: boolean, top: number): Motion => ({
   uTwist: { value: 0 }, uSag: { value: 1 }, uTime: { value: 0 }, uSoft: { value: soft ? 1 : 0 }, uHang: { value: top }, uClip: { value: 9 },
 })
 
-/** 1 on black, where the outline of dark clothes needs a rim of light. */
-export const lift = { value: 0 }
-
 type Shader = Parameters<THREE.Material['onBeforeCompile']>[0]
 
 function hang(s: Shader, m: Motion) {
@@ -68,13 +65,7 @@ export function cloth(src: THREE.Material, m: Motion, soft: boolean, lined = fal
   }
   for (const t of [mat.map, mat.normalMap, mat.roughnessMap]) if (t) t.anisotropy = 8
   mat.onBeforeCompile = s => {
-    s.uniforms.uLift = lift
     hang(s, m)
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLift;')
-      .replace('#include <opaque_fragment>', `
-        { float e = 1. - saturate(abs(dot(normalize(vNormal), normalize(vViewPosition))));
-          outgoingLight += uLift * diffuseColor.a * (e * e * e * ${lined ? '.03' : '.11'} + .012); }
-        #include <opaque_fragment>`)
     if (soft && !lined) s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         if (!gl_FrontFacing) diffuseColor.rgb *= .45;`)
   }
@@ -83,20 +74,20 @@ export function cloth(src: THREE.Material, m: Motion, soft: boolean, lined = fal
 }
 
 /** A daylight photo studio: big soft boxes, white bounce, one hard strip for leather and metal. */
-export function studio(renderer: THREE.WebGLRenderer, dark: boolean) {
+export function studio(renderer: THREE.WebGLRenderer) {
   const s = new THREE.Scene()
-  s.background = new THREE.Color().setScalar(dark ? .3 : .55)
+  s.background = new THREE.Color().setScalar(.55)
   const box = (w: number, h: number, x: number, y: number, z: number, k: number) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }))
     m.material.color.setScalar(k); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m)
   }
-  box(5, 7, -6, 3, 4, dark ? 3.6 : 3)
-  box(8, 5, 0, 7, 1, dark ? 2.2 : 2)
-  box(1.1, 8, 6.4, 1, 2, dark ? 7 : 4)
-  box(10, 4, 0, -6, 1, dark ? .25 : .9)
-  // from behind, to lift dark clothes off a dark room
-  box(1.6, 9, -5, 1.5, -5, dark ? 10 : 3)
-  box(1.6, 9, 5, 1.5, -5, dark ? 10 : 3)
+  box(5, 7, -6, 3, 4, 3)
+  box(8, 5, 0, 7, 1, 2)
+  box(1.1, 8, 6.4, 1, 2, 4)
+  box(10, 4, 0, -6, 1, .9)
+  // from behind, along the edges
+  box(1.6, 9, -5, 1.5, -5, 3)
+  box(1.6, 9, 5, 1.5, -5, 3)
   const p = new THREE.PMREMGenerator(renderer), t = p.fromScene(s, .03).texture
   p.dispose(); return t
 }

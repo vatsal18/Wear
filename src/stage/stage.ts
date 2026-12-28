@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { models, people, pieceById, type Model, type Piece } from '../data'
 import { useStore } from '../store'
-import { cloth, lift, motion, shadow, studio, type Motion } from './cloth'
+import { cloth, motion, shadow, studio, type Motion } from './cloth'
 import { MAX, passMaterial } from './glass'
 
 type Sub = { geometry: THREE.BufferGeometry; material: THREE.Material }
@@ -188,9 +188,8 @@ export class Stage {
   private passScene = new THREE.Scene()
   private flatCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   private wall: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>
-  private key = new THREE.DirectionalLight('#fff', 1.6)
+  private key = new THREE.DirectionalLight('#fff', 1.7)
   private stock = new Stock()
-  private envs: THREE.Texture[] = []
   private stocked = ''
   private actors: Actor[] = []
   private rack = new Actor()
@@ -232,9 +231,9 @@ export class Stage {
     this.passScene.add(quad)
 
     this.wall = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-      depthTest: false, depthWrite: false, uniforms: { uDark: { value: 0 } },
+      depthTest: false, depthWrite: false,
       vertexShader: 'void main(){ gl_Position = vec4(position.xy, 1., 1.); }',
-      fragmentShader: `uniform float uDark; void main(){ gl_FragColor = vec4(vec3(1. - uDark), 0.); }`,
+      fragmentShader: 'void main(){ gl_FragColor = vec4(1., 1., 1., 0.); }',
     }))
     this.wall.frustumCulled = false; this.wall.renderOrder = -10
     this.scene.add(this.wall, this.key, this.key.target, this.rack.group)
@@ -242,7 +241,7 @@ export class Stage {
     this.key.castShadow = true; this.key.shadow.mapSize.set(2048, 2048); this.key.shadow.radius = 4
     this.key.shadow.bias = -.0006; this.key.shadow.normalBias = .012
     Object.assign(this.key.shadow.camera, { left: -1.5, right: 1.5, top: 1.7, bottom: -1.7, near: 1, far: 12 })
-    this.envs = [studio(this.renderer, false), studio(this.renderer, true)]
+    this.scene.environment = studio(this.renderer); this.scene.environmentIntensity = .95
 
     this.bind()
     this.resize()
@@ -267,7 +266,6 @@ export class Stage {
       const name = this.sign(p.name); this.names.push(name); a.group.add(name)
       const blob = this.shade(); this.blobs.push(blob); a.group.add(blob)
     }
-    this.theme()
     const first = this.actors[useStore.getState().at].items.filter(i => i.def.worn)
     let done = 0
     await Promise.all(first.map(i => i.load().then(() => progress(++done / first.length))))
@@ -305,20 +303,7 @@ export class Stage {
     need.forEach(i => i.load())
   }
 
-  private theme() {
-    const dark = useStore.getState().dark, ink = dark ? '#fff' : '#000'
-    this.scene.environment = this.envs[dark ? 1 : 0]
-    this.scene.environmentIntensity = dark ? 1.35 : .95
-    this.wall.material.uniforms.uDark.value = dark ? 1 : 0
-    this.pass.uniforms.uDark.value = lift.value = dark ? 1 : 0
-    this.key.intensity = dark ? 1.3 : 1.7
-    for (const n of this.names) n.material.color.set(ink)
-    this.title?.mesh.material.color.set(ink)
-    for (const b of this.blobs) b.visible = !dark
-  }
-
   private sign(text: string, oneLine = false) {
-    const ink = useStore.getState().dark ? '#fff' : '#000'
     const c = document.createElement('canvas'), g = c.getContext('2d')!, pad = 8
     // balance the words over at most two lines
     const words = text.split(' ')
@@ -339,7 +324,7 @@ export class Stage {
     lines.forEach((l, i) => g.fillText(l, (c.width - wide[i]) / 2 + m[i].actualBoundingBoxLeft, pad + m[0].actualBoundingBoxAscent + lead * i))
     const t = new THREE.CanvasTexture(c); t.anisotropy = 8
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, c.height / c.width),
-      new THREE.MeshBasicMaterial({ map: t, color: ink, transparent: true, depthWrite: false }))
+      new THREE.MeshBasicMaterial({ map: t, color: '#000', transparent: true, depthWrite: false }))
     mesh.renderOrder = -5; mesh.userData.ratio = c.height / c.width
     return mesh
   }
@@ -474,7 +459,6 @@ export class Stage {
       else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && (s.piece || s.screen !== 'saved')) { e.preventDefault(); s.step(e.key === 'ArrowDown' ? 1 : -1) }
     })
     this.off.push(useStore.subscribe((s, p) => {
-      if (s.dark !== p.dark) this.theme()
       if (this.stocked) this.supply()
       if (s.piece !== p.piece || s.closet !== p.closet || s.screen !== p.screen) {
         this.yaw = 0; this.yawV = 0

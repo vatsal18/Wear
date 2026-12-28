@@ -1,7 +1,6 @@
 @font-face { font-family: Basteleur; src: url(./fonts/basteleur-bold.woff2) format('woff2'); font-display: block; }
 
-:root { --ground: #fff; --ink: #000; color-scheme: light; }
-:root.dark { --ground: #000; --ink: #fff; color-scheme: dark; }
+:root { --ground: #fff; --ink: #000; color-scheme: only light; }
 
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--ground); }
