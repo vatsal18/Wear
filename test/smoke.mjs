@@ -42,13 +42,13 @@ await step('swipe up turns to the next person', async () => { await swipe(20, 45
 await step('follow', async () => { await tap('Follow Kabir'); assert.equal(await p.getByRole('button', { name: 'Follow Kabir' }).getAttribute('aria-pressed'), 'true') })
 await step('wardrobe opens, a piece opens from the grid', async () => {
   await tap("Kabir's wardrobe"); await p.waitForTimeout(4500)
-  assert.match(await p.locator('.total').textContent(), /^₹[1-9]/)
+  assert.match(await p.locator('.total').textContent(), /^₹[1-9]/); assert.equal(await p.locator('.head b').textContent(), 'Kabir')
   // the rack mark under a piece saves it, shows it, and a second tap takes it off
   const mark = p.locator('[data-pin]').first(), b = await mark.boundingBox(), at = [b.x + b.width / 2, b.y + b.height / 2]
   await p.mouse.click(...at); assert.equal(await mark.getAttribute('aria-pressed'), 'true')
   assert.equal(await p.getByRole('button', { name: 'Saved, 2' }).count(), 1)
   await p.mouse.click(...at); assert.equal(await mark.getAttribute('aria-pressed'), 'false')
-  await p.mouse.click(80, 150); await title('Wool overcoat')
+  await p.mouse.click(80, 190); await title('Wool overcoat')
   await tap('Close'); await tap('Close wardrobe')
 })
 await step('everything keeps clear of the edges', async () => {
@@ -64,6 +64,7 @@ await step('names: search and enter', async () => {
 })
 await step('saved shows the total', async () => {
   await tap('Saved, 1'); await p.waitForFunction(() => document.querySelector('.total')?.textContent === '₹28,900', null, { timeout: 8000 })
+  assert.equal(await p.locator('.head b').textContent(), 'Saved'); assert.equal(await p.locator('.marks small').textContent(), 'Riva')
 })
 await step('state survives a reload', async () => { await open(); assert.equal(await p.getByRole('button', { name: 'Saved, 1' }).count(), 1) })
 await step('stays white whatever the device prefers', async () => {

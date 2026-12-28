@@ -215,6 +215,8 @@ export class Stage {
   /** World units per css pixel, on the plane the clothes stand on. */
   private u = .003
   private inner = 1.1
+  /** Bottom of the name and total above a grid, css px. */
+  private head = 110
   private edge = [new Spring(0, 90, 1), new Spring(0, 90, 1)]
   private mark: HTMLElement | null = null
   private pins = new Map<string, [number, number]>()
@@ -505,7 +507,8 @@ export class Stage {
     if (!this.listing()) return null
     return [...document.querySelectorAll<HTMLElement>('[data-pin]')].find(el => {
       if (el.style.visibility === 'hidden') return false
-      const b = el.getBoundingClientRect(); return x > b.left && x < b.right && y > b.top && y < b.bottom
+      // the hanger, with room for a thumb; not the owner's name beside it
+      const b = el.firstElementChild!.getBoundingClientRect(); return x > b.left - 12 && x < b.right + 12 && y > b.top - 12 && y < b.bottom + 12
     }) ?? null
   }
 
@@ -599,7 +602,7 @@ export class Stage {
     const cols = wide ? 4 : 2, gap = 28 * this.u, cw = (Math.min(this.inner, wide ? 3.1 : 2) + gap) / cols, cell = cw - gap
     // each row: the piece, its mark, then air
     const tall = cell * 1.06, ch = tall + 78 * this.u
-    const topPad = (EDGE * 2 + clamp(this.vw * .105, 36, 60) * 1.15) * this.u, botPad = (EDGE * 1.5 + this.bar) * this.u
+    const topPad = (this.head + EDGE) * this.u, botPad = (EDGE * 1.5 + this.bar) * this.u
     if (mode === 'closet') this.listMax = Math.max(0, Math.ceil(list.length / cols) * ch + topPad + botPad - this.viewH)
     const topY = this.baseY + this.viewH / 2 - topPad
 
@@ -674,13 +677,15 @@ export class Stage {
     const e = this.pass.uniforms.uEdge.value as THREE.Vector4, list = mode === 'closet'
     const moving = mode === 'figure' ? clamp(Math.abs(page - Math.round(page)) * 7, 0, 1) : 0
     const top = this.edge[0].to(list ? clamp(this.list / (34 * this.u), 0, 1) : moving, dt), bot = this.edge[1].to(list ? clamp((this.listMax - this.list) / (34 * this.u), 0, 1) : moving, dt)
-    const head = list ? EDGE * 2 + 84 : 104, foot = EDGE + this.bar + 76
+    if (list) this.head = document.querySelector('.head')?.getBoundingClientRect().bottom ?? this.head
+    const head = list ? this.head + 62 : 104, foot = EDGE + this.bar + 76
+    this.pass.uniforms.uRamp.value = list ? 84 : 104
     e.set(clamp(top, 0, 1), clamp(bot, 0, 1), head, foot)
     if (!list) return
     document.querySelectorAll<HTMLElement>('[data-pin]').forEach(el => {
       const p = this.pins.get(el.dataset.pin!); if (!p) return
       // gone before it would cross the total or the dock
-      const o = Math.min(clamp((p[1] - (head - 60)) / 44, 0, 1), clamp((this.vh - EDGE - this.bar - 16 - p[1]) / 44, 0, 1))
+      const o = Math.min(clamp((p[1] - this.head - 10) / 40, 0, 1), clamp((this.vh - EDGE - this.bar - 16 - p[1]) / 16, 0, 1))
       el.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)`
       el.style.opacity = o.toFixed(2); el.style.visibility = o < .05 ? 'hidden' : 'visible'
       el.style.filter = o < .98 ? `blur(${((1 - o) * 5).toFixed(1)}px)` : ''

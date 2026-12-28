@@ -12,7 +12,8 @@ export const passMaterial = () => new THREE.ShaderMaterial({
   uniforms: {
     uScene: { value: null }, uRes: { value: new THREE.Vector2() }, uDpr: { value: 1 }, uTime: { value: 0 },
     uCount: { value: 0 },
-    uEdge: { value: new THREE.Vector4(0, 0, 1, 1) },   // blur at top, bottom (0..1); band heights (css px)
+    uEdge: { value: new THREE.Vector4(0, 0, 1, 1) },   // blur at top, bottom (0..1); where each band ends (css px)
+    uRamp: { value: 104 },   // how far the top band takes to clear
     uBox: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) },     // centre, half size (css px)
     uArg: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) },     // radius, group, strength, press
   },
@@ -21,7 +22,7 @@ export const passMaterial = () => new THREE.ShaderMaterial({
     precision highp float;
     varying vec2 vUv;
     uniform sampler2D uScene; uniform vec2 uRes; uniform float uDpr, uTime; uniform int uCount;
-    uniform vec4 uBox[${MAX}], uArg[${MAX}], uEdge;
+    uniform vec4 uBox[${MAX}], uArg[${MAX}], uEdge; uniform float uRamp;
 
     float box(vec2 p, vec4 b, float r){ vec2 q = abs(p - b.xy) - b.zw + r; return min(max(q.x, q.y), 0.) + length(max(q, 0.)) - r; }
 
@@ -70,11 +71,11 @@ export const passMaterial = () => new THREE.ShaderMaterial({
     void main(){
       vec2 px = vec2(vUv.x, 1. - vUv.y) * uRes / uDpr;
       // progressive blur: nothing at the inner end of the band, full at the edge of the screen
-      vec2 e2 = clamp(1. - vec2(px.y, uRes.y / uDpr - px.y) / uEdge.zw, 0., 1.);
+      vec2 e2 = clamp(vec2((uEdge.z - px.y) / uRamp, 1. - (uRes.y / uDpr - px.y) / uEdge.w), 0., 1.);
       e2 = e2 * e2 * (3. - 2. * e2) * uEdge.xy;
       float edge = max(e2.x, e2.y), blur = edge * edge * 26. * uDpr;
       vec3 c = blur > .6 ? soft(vUv, blur) : seen(vUv, 0.);
-      // the total sits on the top band: clear the page behind it
+      // the name and total sit on the top band: clear the page behind it
       c = mix(c, vec3(1.), max(edge * edge * .5, smoothstep(.15, .72, e2.x) * .9));
       vec3 f = field(px);
       float cover = clamp(.5 - f.x * uDpr, 0., 1.) * f.y;

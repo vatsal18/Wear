@@ -46,7 +46,8 @@ footer { position: absolute; inset: auto 0 0; padding: 0 var(--edge) calc(env(sa
 .drop[data-way=left] { transition: left .3s cubic-bezier(.3, 1.2, .5, 1), right .55s cubic-bezier(.3, 1.25, .5, 1); }
 
 .marks { position: absolute; inset: 0; pointer-events: none; }
-.marks button { position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; display: grid; place-items: center; pointer-events: none; }
+.marks button { position: absolute; left: -70px; top: -24px; width: 140px; height: 48px; display: flex; align-items: center; justify-content: center; gap: 7px; pointer-events: none; }
+.marks small { font: 400 20px/1 Basteleur, serif; white-space: nowrap; }
 .marks svg { width: 25px; height: 25px; transition: scale .4s cubic-bezier(.3, 2.2, .5, 1); }
 .marks [data-down] svg { scale: .74; transition-duration: .08s; }
 
@@ -70,7 +71,10 @@ footer { position: absolute; inset: auto 0 0; padding: 0 var(--edge) calc(env(sa
 [data-nudge=true] .puck { animation: nudge .5s cubic-bezier(.3, 1.4, .5, 1); }
 @keyframes nudge { 40% { transform: translateX(22px); } }
 
-.total { position: absolute; inset: calc(env(safe-area-inset-top) + var(--edge)) var(--edge) auto; text-align: center; font-size: clamp(36px, 10.5vw, 60px); line-height: 1.15; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; pointer-events: none; }
+.head { position: absolute; inset: calc(env(safe-area-inset-top) + var(--edge)) var(--edge) auto; text-align: center; pointer-events: none; }
+.head b { display: block; font: 400 clamp(46px, 14.4vw, 84px)/1 Basteleur, serif; animation: settle .6s cubic-bezier(.3, 1.5, .5, 1); }
+@keyframes settle { from { transform: translateY(-14px) scale(1.05, .92); } }
+.total { margin-top: 6px; font-size: clamp(19px, 5.6vw, 26px); line-height: 1.2; font-variant-numeric: tabular-nums; }
 
 .index { position: absolute; inset: 0; pointer-events: none; }
 .find { position: absolute; top: calc(env(safe-area-inset-top) + var(--edge)); left: var(--edge); width: min(100% - var(--edge) * 2, 340px); height: 56px; padding: 0 20px 0 16px; border-radius: 28px; display: flex; align-items: center; gap: 10px; pointer-events: auto; z-index: 1; }

@@ -168,19 +168,20 @@ function Grid() {
   const list = screen === 'saved' ? saved.map(id => pieceById.get(id)!) : people[at].pieces
   return <>
     <div className="sr">{list.map(p => <button key={p.id} onClick={() => open(p.id)}>{p.name}, {money(p.price)}</button>)}</div>
-    <div className="marks">{list.map(p => <Pin key={p.id} id={p.id} name={p.name} on={saved.includes(p.id)} />)}</div>
+    <div className="marks">{list.map(p => <Pin key={p.id} id={p.id} name={p.name} on={saved.includes(p.id)}
+      from={screen === 'saved' ? people.find(o => o.pieces.includes(p))?.name : undefined} />)}</div>
   </>
 }
 
-function Pin({ id, name, on }: { id: string; name: string; on: boolean }) {
+function Pin({ id, name, on, from }: { id: string; name: string; on: boolean; from?: string }) {
   const save = useStore(s => s.save), mark = useRef<HTMLSpanElement>(null)
   return (
     <button data-pin={id} aria-label={`Save ${name}`} aria-pressed={on}
-      onClick={() => { save(id); kick(mark.current, !on); navigator.vibrate?.(on ? 6 : [10, 50, 14]) }}><span ref={mark}><Hanger on={on} /></span></button>
+      onClick={() => { save(id); kick(mark.current, !on); navigator.vibrate?.(on ? 6 : [10, 50, 14]) }}><span ref={mark}><Hanger on={on} /></span>{from && <small>{from}</small>}</button>
   )
 }
 
-/** What everything on the grid comes to: the whole wardrobe, or what is saved. */
+/** Whose clothes these are, and what they come to: a whole wardrobe, or what is saved. */
 function Total() {
   const { screen, at, saved } = useStore()
   const list = screen === 'saved' ? saved.map(id => pieceById.get(id)!) : people[at].pieces
@@ -195,5 +196,10 @@ function Total() {
     }
     raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf)
   }, [sum])
-  return <header className="total">{list.length ? money(n) : 'Nothing saved'}</header>
+  return (
+    <header className="head">
+      <b aria-hidden="true">{screen === 'saved' ? 'Saved' : people[at].name}</b>
+      <p className="total">{list.length ? money(n) : 'Nothing yet'}</p>
+    </header>
+  )
 }
