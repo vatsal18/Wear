@@ -13,10 +13,16 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.png" />
     <link rel="apple-touch-icon" href="./icon.png" />
-    <script type="module" crossorigin src="./assets/index-D_MTcvjh.js"></script>
+    <!-- the first look starts downloading alongside the code -->
+    <link rel="preload" href="./assets/basteleur-bold-C-ouzdt2.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./models/biker.glb" as="fetch" crossorigin />
+    <link rel="preload" href="./models/kilt.glb" as="fetch" crossorigin fetchpriority="low" />
+    <link rel="preload" href="./models/slim-shades.glb" as="fetch" crossorigin fetchpriority="low" />
+    <link rel="preload" href="./models/laced-heels.glb" as="fetch" crossorigin fetchpriority="low" />
+    <script type="module" crossorigin src="./assets/index-w2PY9Dbo.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-7M5q88Xq.css">
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot"><b data-t="Wear" style="--l:0">Wear</b></div></div>
   </body>
 </html>
