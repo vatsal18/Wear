@@ -1,0 +1,63 @@
+import { people, pieceById } from './data'
+import { useStore } from './store'
+
+type S = ReturnType<typeof useStore.getState>
+
+/** How many steps back lead to the first page. */
+const depth = (s: S) => Number(s.screen !== 'feed') + Number(s.closet) + Number(s.look) + Number(!!s.piece)
+
+/** The address of what is on screen: #riva, #riva/wardrobe, #riva/biker, #look=riva/biker,dax/black-jeans */
+export const address = (s: S) => {
+  if (s.piece) return '#' + s.piece
+  if (s.look) return '#look=' + s.fit.join()
+  if (s.screen !== 'feed') return '#' + (s.screen === 'index' ? 'names' : 'saved')
+  return s.closet ? `#${people[s.at].id}/wardrobe` : s.at ? '#' + people[s.at].id : ''
+}
+const url = (s: S) => location.pathname + location.search + address(s)
+
+function visit(hash: string) {
+  const h = decodeURIComponent(hash.slice(1)), at = people.findIndex(p => p.id === h.split('/')[0])
+  const base = { at: Math.max(0, at), screen: 'feed', closet: false, look: false, piece: null, pump: 0 } as const
+  if (h.startsWith('look=')) {
+    const fit = [...new Set(h.slice(5).split(','))].filter(id => pieceById.has(id)).slice(0, 8)
+    useStore.setState(fit.length ? { ...base, screen: 'saved', look: true, fit } : base)
+  } else if (h === 'names') useStore.setState({ ...base, screen: 'index' })
+  else if (h === 'saved') useStore.setState({ ...base, screen: 'saved' })
+  else useStore.setState({ ...base, closet: at >= 0 && h.endsWith('/wardrobe'), piece: pieceById.has(h) ? h : null })
+}
+
+/** Keeps the address and the phone's back button in step with the app. */
+export function route() {
+  const get = useStore.getState
+  let now = 0, going = 0, quiet = false
+  const put = (d = now) => { try { history.replaceState({ d }, '', url(get())) } catch { /* too many in a row */ } }
+  const settle = () => { clearTimeout(going); going = 0; put(); sync() }
+  const sync = () => {
+    if (quiet || going) return
+    const s = get(), d = depth(s), was = now
+    now = d
+    if (d > was) for (let i = was + 1; i <= d; i++) history.pushState({ d: i }, '', url(s))
+    else if (d < was) { going = window.setTimeout(settle, 400); history.go(d - was) }
+    else if (location.hash !== address(s)) put()
+  }
+  const open = () => { quiet = true; visit(location.hash); quiet = false }
+  open()
+  if (history.state?.d === depth(get())) now = depth(get())
+  else { put(0); sync() }
+  useStore.subscribe(sync)
+  addEventListener('popstate', e => {
+    if (going) return settle()
+    if (e.state?.d === undefined) { open(); now = depth(get()); put(); return }   // a link pasted into this tab
+    quiet = true; while (depth(get()) > e.state.d) get().back(); quiet = false
+    now = e.state.d; sync()
+  })
+}
+
+/** Hands the address of this page to the phone's share sheet, or copies it. */
+export async function share(title: string): Promise<'sent' | 'copied' | null> {
+  const link = location.origin + location.pathname + address(useStore.getState())
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try { await navigator.share({ title, url: link }); return 'sent' } catch (e) { if ((e as Error).name === 'AbortError') return null }
+  }
+  try { await navigator.clipboard.writeText(link); return 'copied' } catch { return null }
+}

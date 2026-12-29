@@ -20,6 +20,11 @@ export const Hanger = ({ on = false }: { on?: boolean }) => (
 )
 /** Two doors, ajar. */
 export const Closet = () => <Mark><path d="M5.2 6.200v15.600l5.6-2.300V8.500ZM22.8 6.200v15.600l-5.6-2.300V8.500Z" fill="currentColor" strokeWidth="2.8" /></Mark>
+/** A dress form on its stand. */
+export const Form = () => <Mark><path d="M12 3.800h4l.6 2.400 4.700 1.700-2.400 5.300 2 5H7.100l2-5-2.400-5.300 4.700-1.700Z" fill="currentColor" strokeWidth="1.900" /><path d="M14 18.500v5M9.800 24.200h8.400" strokeWidth="2.700" /></Mark>
+export const Shuffle = () => <Mark><path d="M4.500 9h3.200c4.800 0 6.200 10 11 10h4M4.500 19h3.200c1.700 0 3-1.300 4-3M16 11.600C16.900 10.100 17.900 9 18.700 9h4" strokeWidth="3.400" /><path d="m20.300 5.800 3.300 3.200-3.300 3.200M20.300 15.800l3.300 3.200-3.300 3.200" strokeWidth="3" /></Mark>
+/** Up and out of the tray. */
+export const Send = () => <Mark><path d="M14 16V5.500M9.300 9.600 14 5l4.700 4.600M6 15.500v5c0 1.200.8 2 2 2h12c1.200 0 2-.8 2-2v-5" strokeWidth="3.600" /></Mark>
 export const Back = () => <Mark><path d="M8 8l12 12M20 8 8 20" /></Mark>
 export const Out = () => <Mark><path d="M8.5 19.5 19 9M10.5 8.500H19.500V17.5" /></Mark>
 export const Lens = () => <Mark><circle cx="12.5" cy="12.5" r="6.3" strokeWidth="3.6" /><path d="m18 18 4 4" /></Mark>

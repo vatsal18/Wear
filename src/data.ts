@@ -66,6 +66,9 @@ export const people: Person[] = [
 export const allPieces = people.flatMap(p => p.pieces)
 export const pieceById = new Map(allPieces.map(p => [p.id, p]))
 
+/** One of each at a time: a hat and headphones share the head. */
+export const slot = (p: Piece) => { const k = models[p.model].kind; return k === 'phones' ? 'hat' : k }
+
 export const money = (n: number) => '₹' + n.toLocaleString('en-IN')
 
 export const shopUrl = (p: Piece) =>

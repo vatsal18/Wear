@@ -184,6 +184,8 @@ class Item {
   private flat: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = []
   private flats: { o: THREE.Object3D; side: number }[] = []
   private asked = false
+  /** Photographs keep facing the camera while the piece around them turns. */
+  private easel = new THREE.Group()
   /** Where the outfit's trouser legs end; shoes stand under them. */
   stance = [.1, 0]
   /** Height above which another worn piece hides this one. */
@@ -203,7 +205,7 @@ class Item {
     if (k.kind === 'watch') this.face = .5
     this.inner.position.copy(this.centre).negate()
     if (k.kind === 'bag') this.centre.set(.32, .83 - this.size.y / 2, .12)
-    this.holder.add(this.inner)
+    this.holder.add(this.inner, this.easel)
     this.x.set(this.centre.x); this.y.set(this.centre.y); this.z.set(this.centre.z)
   }
 
@@ -222,7 +224,8 @@ class Item {
       m.position.set((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, max[2]); m.userData.item = this
       m.renderOrder = kind === 'shoe' ? 1 : kind === 'bottom' ? 2 : kind === 'top' ? 3 : 4
       if (side) { this.flats.push({ o: g, side }); if (side < 0) g.scale.x = -1 }
-      g.add(m); this.flat.push(m); this.inner.add(g)
+      g.add(m); this.flat.push(m)
+      const back = new THREE.Group(); back.position.copy(this.inner.position); back.add(g); this.easel.add(back)
     }
     this.stand()
   }
@@ -276,11 +279,11 @@ class Item {
   apply(dt: number, twist: number, now: number) {
     this.holder.position.set(this.x.x, this.y.x, this.z.x)
     this.holder.scale.setScalar(Math.max(.0001, this.s.x))
-    this.holder.rotation.set(this.tilt, this.r.x, 0)
+    this.holder.rotation.set(this.tilt, this.r.x, 0); this.easel.rotation.y = -this.r.x
     this.holder.visible = this.here && !this.away && this.s.x > .02
     if (this.pair.length || this.flats.length) this.stand()
     const f = this.flat[0]?.material
-    if (f) { f.opacity = this.warm ? f.opacity * Math.exp(-dt * 11) : 1; for (const m of this.flat) m.visible = f.opacity > .02 }
+    if (f) { f.opacity = this.warm ? f.opacity * Math.exp(-dt * 11) : 1; for (const m of this.flat) { m.visible = f.opacity > .02; if (this.meta.kind === 'shoe') m.renderOrder = this.under > 8 ? 2.5 : 1 } }
     for (const m of this.meshes) m.visible = this.warm
     this.m.uClip.value = this.under > 8 ? 9 : lerp(this.under, this.meta.max[1] + .1, clamp(this.together.x, 0, 1))
     this.m.uSag.value = clamp(this.sag.x, -.15, 1)
@@ -319,6 +322,9 @@ export class Stage {
   private tapped = 0
   /** 0 while the name is a small heading over the wardrobe, 1 full size. */
   private grow = new Spring(1, 130, .78)
+  /** Under a look put together from saved pieces. */
+  private room = new Spring(1, 140, 1)
+  private blob!: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>
   private floor!: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>
   private need: Item[] = []
   private heating = false
@@ -405,19 +411,12 @@ export class Stage {
     for (const p of people) {
       const a = new Actor()
       for (const d of p.pieces) { const it = new Item(d, this.stock); if (!d.worn) it.s.set(0); a.add(it) }
-      const legs = p.pieces.map(d => d.worn && models[d.model].ankle).find(Boolean)
-      if (legs && legs[2] < .3) for (const it of a.items) if (it.def.worn) it.stance = [legs[0] - .01, -legs[1]]
-      const coat = p.pieces.find(d => d.worn && models[d.model].kind === 'top')
-      for (const it of a.items) if (it.def.worn) {
-        const k = models[it.def.model].kind, hem = coat ? models[coat.model].min[1] : 9
-        if (k === 'bottom' && hem < .75) it.under = hem + .06
-        const leg = p.pieces.map(d => d.worn && models[d.model]).find(m => m && m.over)
-        if (k === 'shoe' && leg) it.under = leg.min[1] + .07
-      }
+      this.dress(a.items.filter(i => i.def.worn))
       this.actors.push(a); this.scene.add(a.group)
       const name = this.sign(p.name); this.names.push(name); a.group.add(name)
       const blob = this.shade(); this.blobs.push(blob); a.group.add(blob)
     }
+    this.blob = this.shade(); this.blob.material.opacity = 0; this.rack.group.add(this.blob)
     this.floor = this.shade(); this.floor.material.opacity = 0; this.scene.add(this.floor)
     // open as soon as the first look can be seen: its photographs, or the garments if those win
     const first = this.actors[useStore.getState().at].items.filter(i => i.def.worn)
@@ -447,17 +446,29 @@ export class Stage {
     this.rt.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss()
   }
 
+  /** How pieces worn together meet: shoes stand under the legs, coats hide the waist, wide trousers fall over boots. */
+  private dress(on: Item[]) {
+    const all = on.map(i => models[i.def.model]), coat = all.find(m => m.kind === 'top'), legs = all.find(m => m.ankle)?.ankle, wide = all.find(m => m.over)
+    for (const it of on) {
+      const k = models[it.def.model].kind, hem = coat ? coat.min[1] : 9
+      it.stance = legs && legs[2] < .3 ? [legs[0] - .01, -legs[1]] : [.1, 0]
+      it.under = k === 'bottom' && hem < .75 ? hem + .06 : k === 'shoe' && wide ? wide.min[1] + .07
+        : k === 'shoe' && legs && legs[2] < .11 && models[it.def.model].max[1] > .3 ? legs[2] + .06 : 9   // tall boots go inside trousers
+    }
+  }
+
   /** Bring in what the current screen can reach, let go of the rest. */
   private supply() {
-    const s = useStore.getState(), key = [s.at, s.screen, s.closet, !!s.piece, s.saved.length].join()
+    const s = useStore.getState(), key = [s.at, s.screen, s.closet, !!s.piece, s.saved.length, s.look, s.look && s.fit].join()
     if (key === this.stocked) return
     this.stocked = key
-    for (const id of s.saved) if (!this.rack.items.some(i => i.def.id === id)) { const it = new Item(pieceById.get(id)!, this.stock); it.s.set(0); this.rack.add(it) }
+    for (const id of new Set([...s.saved, ...s.look ? s.fit : [], ...s.look && s.piece ? [s.piece] : []])) if (!this.rack.items.some(i => i.def.id === id)) { const it = new Item(pieceById.get(id)!, this.stock); it.s.set(0); this.rack.add(it) }
     const need: Item[] = []
     // a grid needs the room: neighbours come back when it closes
     const near = s.closet || s.screen === 'saved' ? [s.at] : [s.at, s.at + 1, s.at - 1]
     for (const i of near) for (const it of this.actors[i]?.items ?? []) if (it.def.worn || (i === s.at && (s.closet || s.piece))) need.push(it)
-    if (s.screen === 'saved') need.push(...this.rack.items.filter(i => s.saved.includes(i.def.id) || i.def.id === s.piece))
+    if (s.screen === 'saved') need.push(...this.rack.items.filter(i => s.saved.includes(i.def.id) || i.def.id === s.piece || (s.look && s.fit.includes(i.def.id))))
+    if (s.look) this.dress(this.rack.items.filter(i => s.fit.includes(i.def.id)))
     const ids = new Set(need.map(i => i.def.model))
     for (const it of [...this.actors.flatMap(a => a.items), ...this.rack.items]) if (!ids.has(it.def.model)) it.unload()
     this.stock.keep(ids)
@@ -642,9 +653,15 @@ export class Stage {
     })
     this.off.push(useStore.subscribe((s, p) => {
       if (this.stocked) this.supply()
-      if (s.piece !== p.piece || s.closet !== p.closet || s.screen !== p.screen) {
+      if (s.piece !== p.piece || s.closet !== p.closet || s.screen !== p.screen || s.look !== p.look) {
         this.yaw = 0; this.yawV = 0
-        if (s.closet !== p.closet || s.screen !== p.screen) { this.list = 0; this.listV = 0 }
+        if (s.closet !== p.closet || s.screen !== p.screen || s.look !== p.look) { this.list = 0; this.listV = 0 }
+      }
+      if (s.look && p.look && !s.piece && !p.piece && s.fit !== p.fit) {
+        // shuffled: what changed drops in from above, the whole figure takes a turn
+        const fresh = this.rack.items.filter(i => s.fit.includes(i.def.id) && !p.fit.includes(i.def.id))
+        fresh.forEach((it, n) => { it.x.set(it.centre.x); it.z.set(it.centre.z); it.y.set(it.centre.y + this.viewH * (.35 + n * .08)); it.s.set(.7); it.r.set(0); it.sag.set(.9); it.together.set(0) })
+        if (!this.calm) this.rack.yaw.v += 11
       }
       if (s.piece !== p.piece) {
         this.gone = s.piece ? p.piece : null
@@ -698,7 +715,7 @@ export class Stage {
   /** Next or previous, and which way things travel. */
   private step(d: number) { this.dir = d; useStore.getState().step(d) }
 
-  private listing() { const s = useStore.getState(); return !s.piece && (s.closet || s.screen === 'saved') }
+  private listing() { const s = useStore.getState(); return !s.piece && !s.look && (s.closet || s.screen === 'saved') }
 
   // ------------------------------------------------------------ frame
 
@@ -734,9 +751,9 @@ export class Stage {
     this.idle += dt
     if (mode === 'figure' && this.idle > 4.2 && !this.drag && !this.calm) {
       this.idle = 0
-      const worn = this.actors[s.at].items.filter(i => i.def.worn), it = worn[Math.floor(Math.random() * worn.length)]
-      it.m.uPoke.value.copy(it.centre).add(new THREE.Vector3((Math.random() - .5) * it.size.x * .4, (Math.random() - .5) * it.size.y * .4, it.size.z / 2))
-      it.m.uPokeN.value.set(0, 0, 1); it.dent.v += .55
+      const worn = this.active().items.filter(i => s.look ? s.fit.includes(i.def.id) : i.def.worn), it = worn[Math.floor(Math.random() * worn.length)]
+      if (it) { it.m.uPoke.value.copy(it.centre).add(new THREE.Vector3((Math.random() - .5) * it.size.x * .4, (Math.random() - .5) * it.size.y * .4, it.size.z / 2))
+      it.m.uPokeN.value.set(0, 0, 1); it.dent.v += .55 }
     }
 
     this.grow.to(1, dt)
@@ -766,7 +783,10 @@ export class Stage {
     this.rack.group.visible = rack > .02
     if (this.rack.group.visible || saved) {
       this.rack.group.position.y = (1 - rack) * -this.viewH
-      this.pose(this.rack, mode === 'piece' ? 'piece' : 'closet', dt, now, 0, sway)
+      // a hat needs room under the total
+      this.rack.group.scale.setScalar(this.room.to(s.look && mode === 'figure' ? (wide ? .95 : .9) : 1, dt))
+      this.pose(this.rack, mode, dt, now, 0, sway)
+      const m = this.blob.material; m.opacity += ((s.look && mode === 'figure' ? .5 : 0) - m.opacity) * (1 - Math.exp(-dt * 8))
     }
 
     this.lifted = this.lift
@@ -805,15 +825,15 @@ export class Stage {
     const swing = this.calm ? 0 : a.swing.to(clamp((slid + pull) / Math.max(dt, .008) * -.13, -.5, .5), dt)
 
     a.items.forEach((it, n) => {
-      const i = list.indexOf(it)
+      const i = list.indexOf(it), on = a === this.rack ? s.look && s.fit.includes(it.def.id) : it.def.worn
       if (i >= 0) it.y.x += slid
       it.tilt = figure ? 0 : swing * (.7 + .6 * ((n * 53) % 10) / 10)
-      let x = it.centre.x, y = it.centre.y, z = it.centre.z, k = it.def.worn ? 1 : 0, r = 0, sag = 0
+      let x = it.centre.x, y = it.centre.y, z = it.centre.z, k = on ? 1 : 0, r = 0, sag = 0
       if (figure) {
         // empties as it leaves the page, fills as it arrives, feet first
         const lag = clamp((it.centre.y) * .12, 0, .22)
         sag = ease(clamp((Math.abs(off) - .06 - lag * .5) / .55, 0, 1))
-        if (!it.def.worn) { sag = 1; y = it.centre.y }
+        if (!on) { sag = 1; y = it.centre.y }
       } else if (mode === 'closet') {
         if (i < 0) { k = 0; sag = 1 } else {
           x = (i % cols - (cols - 1) / 2) * cw
@@ -839,14 +859,14 @@ export class Stage {
         }
       } else {
         // everyone else exhales and drops out of the way
-        k = it.def.worn && !s.closet && a !== this.rack ? .9 : 0; sag = 1
+        k = on && !s.closet ? .9 : 0; sag = 1
         const way = it.def.id === this.gone ? this.dir : -1
         if (it.def.id === this.gone) k = it.s.x > .02 ? it.s.x : 0
         y = it.y.x + way * this.viewH * .35
         if (Math.abs(it.y.x - this.baseY) > this.viewH) { y = it.y.x; k = 0 }
       }
       // arriving from off stage: come back from below rather than from nowhere
-      if (figure && it.def.worn && it.y.x < this.baseY - this.viewH * .8) it.y.set(this.baseY - this.viewH * .8)
+      if (figure && on && it.y.x < this.baseY - this.viewH * .8) it.y.set(this.baseY - this.viewH * .8)
       const lagK = figure ? 1 : .9 + .3 * ((n * 37) % 10) / 10
       it.x.to(x, dt * lagK); it.y.to(y, dt * lagK); it.z.to(z, dt); it.s.to(it.here ? k : 0, dt * lagK); it.r.to(r, dt)
       it.sag.to(it.here ? sag : 1, dt); it.together.to(figure ? 0 : 1, dt)

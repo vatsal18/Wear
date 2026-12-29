@@ -45,6 +45,11 @@ footer { position: absolute; inset: auto 0 0; padding: 0 var(--edge) calc(env(sa
 .drop[data-way=right] { transition: right .3s cubic-bezier(.3, 1.2, .5, 1), left .55s cubic-bezier(.3, 1.25, .5, 1); }
 .drop[data-way=left] { transition: left .3s cubic-bezier(.3, 1.2, .5, 1), right .55s cubic-bezier(.3, 1.25, .5, 1); }
 
+.send { flex: 0 1 200px; min-width: 0; height: var(--bar); border-radius: 32px; padding: 6px; }
+.send span { height: 100%; border-radius: 32px; background: var(--ink); color: var(--ground); display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 17px; transition: scale .4s cubic-bezier(.3, 2, .5, 1); }
+.send svg { width: 24px; height: 24px; }
+.send:active span { scale: .96; transition-duration: .08s; }
+
 .marks { position: absolute; inset: 0; pointer-events: none; }
 .marks button { position: absolute; left: -70px; top: -24px; width: 140px; height: 48px; display: flex; align-items: center; justify-content: center; gap: 7px; pointer-events: none; }
 .marks small { font: 400 20px/1 Basteleur, serif; white-space: nowrap; }

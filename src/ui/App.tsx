@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { money, people, pieceById } from '../data'
 import { Stage } from '../stage/stage'
+import { share } from '../route'
 import { useStore, type Screen } from '../store'
 import { Buy } from './Buy'
-import { Back, Closet, Fit, Follow, Hanger, Lens, Names } from './icons'
+import { Back, Closet, Fit, Follow, Form, Hanger, Lens, Names, Send, Shuffle } from './icons'
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 /** The mark answers a toggle: it swings when something goes on, shrugs when it comes off. */
@@ -51,10 +52,11 @@ export function App() {
       )}
 
       {s.ready && <>
-        <h1 className="sr" aria-live="polite">{piece ? piece.name : s.screen === 'saved' ? 'Saved' : person.name}</h1>
+        <h1 className="sr" aria-live="polite">{piece ? piece.name : s.look ? 'Look' : s.screen === 'saved' ? 'Saved' : person.name}</h1>
         {figure && <div className="sr">{person.pieces.filter(p => p.worn).map(p => <button key={p.id} onClick={() => s.open(p.id)}>{p.name}</button>)}</div>}
         {s.screen === 'index' && <Index />}
-        {(s.closet || s.screen === 'saved') && !piece && <><Total key={s.screen} /><Grid /></>}
+        {s.look && !piece && <div className="sr">{s.fit.map(id => <button key={id} onClick={() => s.open(id)}>{pieceById.get(id)!.name}</button>)}</div>}
+        {(s.closet || s.screen === 'saved') && !piece && <><Total key={s.screen + s.look} />{!s.look && <Grid />}</>}
 
         <footer>
           {piece ? (
@@ -63,12 +65,20 @@ export function App() {
               <Buy piece={piece} />
               <Toggle label="Save" on={s.saved.includes(piece.id)} flip={() => s.save(piece.id)}><Hanger on={s.saved.includes(piece.id)} /></Toggle>
             </div>
+          ) : s.look ? (
+            <div className="row">
+              <button className="round" data-glass="1" aria-label="Close look" onClick={s.back}><Back /></button>
+              <SendLook />
+              <Mix />
+            </div>
           ) : (
             <div className="row">
+              {s.closet && <SendPage name={person.name} />}
               {s.screen === 'feed' && !s.closet && (
                 <Toggle key={person.id} label={`Follow ${person.name}`} on={s.following.includes(person.id)} flip={() => s.follow(person.id)}><Follow on={s.following.includes(person.id)} /></Toggle>
               )}
               <Dock />
+              {s.screen === 'saved' && s.saved.length > 1 && <button className="round" data-glass="1" aria-label="Wear together" onClick={s.openLook}><Form /></button>}
               {s.screen === 'feed' && (s.closet
                 ? <button className="round" data-glass="1" aria-label="Close wardrobe" onClick={s.back}><Back /></button>
                 : <button className="round" data-glass="1" aria-label={`${person.name}'s wardrobe`} onClick={s.openCloset}><Closet /></button>)}
@@ -86,6 +96,31 @@ function Toggle({ label, on, flip, children }: { label: string; on: boolean; fli
   return (
     <button className="round toggle" data-glass="1" aria-label={label} aria-pressed={on}
       onClick={() => { flip(); kick(mark.current, !on); navigator.vibrate?.(on ? 6 : [10, 50, 14]) }}><span ref={mark}>{children}</span></button>
+  )
+}
+
+/** Sends this page to someone; a tick when it is on its way. */
+function useSend(title: string) {
+  const [done, setDone] = useState<'sent' | 'copied' | null>(null)
+  useEffect(() => { if (!done) return; const t = setTimeout(() => setDone(null), 1600); return () => clearTimeout(t) }, [done])
+  return { done, send: () => { navigator.vibrate?.(8); share(title).then(setDone) } }
+}
+function SendPage({ name }: { name: string }) {
+  const { done, send } = useSend(`${name} on Wear`)
+  return <button className="round" data-glass="1" aria-label="Share" onClick={send}>{done ? <Follow on /> : <Send />}</button>
+}
+function SendLook() {
+  const { done, send } = useSend('A look on Wear')
+  return <button className="send" data-glass="1" onClick={send}><span>{done ? <Follow on /> : <Send />}{done === 'copied' ? 'Copied' : done ? 'Sent' : 'Share'}</span></button>
+}
+/** Deals another look from what is saved. */
+function Mix() {
+  const shuffle = useStore(s => s.shuffle), mark = useRef<HTMLSpanElement>(null)
+  return (
+    <button className="round" data-glass="1" aria-label="Shuffle" onClick={() => {
+      shuffle(); navigator.vibrate?.([8, 40, 8, 40, 14])
+      if (!calm.matches) mark.current!.animate([{ transform: 'none' }, { transform: 'scaleY(-1.15)', offset: .5 }, { transform: 'scaleY(1)' }], { duration: 420, easing: 'cubic-bezier(.3, 1.3, .5, 1)' })
+    }}><span ref={mark} style={{ transformOrigin: '50% 50%' }}><Shuffle /></span></button>
   )
 }
 
@@ -191,8 +226,8 @@ function Pin({ id, name, on, price, from }: { id: string; name: string; on: bool
 
 /** Whose clothes these are, and what they come to: a whole wardrobe, or what is saved. */
 function Total() {
-  const { screen, at, saved } = useStore()
-  const list = screen === 'saved' ? saved.map(id => pieceById.get(id)!) : people[at].pieces
+  const { screen, at, saved, look, fit } = useStore()
+  const list = screen === 'saved' ? (look ? fit : saved).map(id => pieceById.get(id)!) : people[at].pieces
   const sum = list.reduce((n, p) => n + p.price, 0)
   const [n, setN] = useState(sum)
   const from = useRef(0)
@@ -213,9 +248,9 @@ function Total() {
   }, [])
   return (
     <header className="head">
-      <b ref={title} data-saved={screen === 'saved'} aria-hidden="true">{screen === 'saved' ? 'Saved' : people[at].name}</b>
+      <b ref={title} data-saved={screen === 'saved'} aria-hidden="true">{look ? 'Look' : screen === 'saved' ? 'Saved' : people[at].name}</b>
       <p className="total">{list.length ? money(n) : 'Nothing yet'}</p>
-      {!list.length && <button className="empty" aria-label="Find something to save" onClick={() => go('feed')}><Hanger /></button>}
+      {!list.length && !look && <button className="empty" aria-label="Find something to save" onClick={() => go('feed')}><Hanger /></button>}
     </header>
   )
 }
