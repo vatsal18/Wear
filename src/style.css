@@ -93,7 +93,7 @@ footer { position: absolute; inset: auto 0 0; padding: 0 var(--edge) calc(env(sa
 .names { position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none; padding: 42vh var(--edge); scroll-snap-type: y mandatory; pointer-events: auto; overscroll-behavior: contain;
   mask: linear-gradient(transparent calc(env(safe-area-inset-top) + 76px), #000 calc(env(safe-area-inset-top) + 150px), #000 calc(100% - 180px), transparent calc(100% - 92px)); }
 .names::-webkit-scrollbar { display: none; }
-.names button { display: block; text-align: left; scroll-snap-align: center; font: 400 clamp(46px, 14.4vw, 124px)/1 Basteleur, serif; margin-bottom: .16em; opacity: .34; transition: opacity .3s, translate .5s cubic-bezier(.3, 1.4, .5, 1); }
+.names button { display: block; text-align: left; scroll-snap-align: center; font: 400 clamp(46px, 14.4vw, 124px)/1 Basteleur, serif; margin-bottom: .46em; opacity: .34; transition: opacity .3s, translate .5s cubic-bezier(.3, 1.4, .5, 1); }
 .names button[aria-current=true] { opacity: 1; translate: 6px 0; }
 .names small { display: block; font: 600 15px/20px system-ui, sans-serif; padding-left: 4px; opacity: 0; transition: opacity .3s; }
 .names button[aria-current=true] small { opacity: 1; }

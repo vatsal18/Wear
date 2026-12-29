@@ -26,7 +26,7 @@ class Spring {
 }
 
 /** Quantised GLB -> plain metre-space floats, so shader offsets can be written in metres. */
-function unpack(mesh: THREE.Mesh): THREE.BufferGeometry {
+export function unpack(mesh: THREE.Mesh): THREE.BufferGeometry {
   mesh.updateWorldMatrix(true, false)
   const g = mesh.geometry, out = new THREE.BufferGeometry(), v = new THREE.Vector3()
   const pos = g.attributes.position, nor = g.attributes.normal, n = pos.count
@@ -44,29 +44,90 @@ function unpack(mesh: THREE.Mesh): THREE.BufferGeometry {
   return out
 }
 
+/** Garments already downloaded, kept on the device between visits. Older versions are cleared out. */
+const shelf: Promise<Cache | null> = (async () => {
+  try {
+    const name = 'wear-' + __MODELS__
+    for (const k of await caches.keys()) if (k.startsWith('wear-') && k !== name) await caches.delete(k)
+    return await caches.open(name)
+  } catch { return null }
+})()
+
+/** A small photograph of each garment, shown until the real one has arrived. */
+const photos = new Map<Model, Promise<THREE.Texture | null>>()
+function photo(id: Model) {
+  let p = photos.get(id)
+  if (!p) {
+    p = new THREE.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}stills/${id}.webp?v=${__MODELS__}`).then(t => {
+      t.colorSpace = THREE.SRGBColorSpace; t.premultiplyAlpha = true; t.anisotropy = 4; return t
+    }, () => { photos.delete(id); return null })
+    photos.set(id, p)
+  }
+  return p
+}
+
 /** Models in memory. Phones cannot hold the whole catalogue, so what is off screen is let go. */
 class Stock {
   private loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   private held = new Map<Model, Promise<Sub[]>>()
-  private busy = 0
-  private line: (() => void)[] = []
+  /** Who goes first; anything not listed is no longer wanted. Below `front` is on screen now. */
+  private rank = new Map<Model, number>()
+  private front = 0
+  private line: { id: Model; go(): void; drop(e: Error): void }[] = []
+  private live = new Map<Model, AbortController>()
 
-  /** Mobile data drops and stalls: a few at a time, each with a time limit and more than one try. */
+  /** The page changed: what it shows jumps the queue, what it left behind stops downloading. */
+  want(ids: Model[], front: number) {
+    this.rank = new Map(ids.map((id, i) => [id, i])); this.front = front
+    this.line = this.line.filter(l => this.rank.has(l.id) || l.drop(new Error('not needed')))
+    for (const [id, c] of this.live) if (!this.rank.has(id)) c.abort()
+    this.pump()
+  }
+
+  private pump() {
+    const at = (id: Model) => this.rank.get(id) ?? 99
+    while (this.live.size < 4 && this.line.length) {
+      const next = this.line.reduce((a, b) => at(b.id) < at(a.id) ? b : a)
+      // neighbours wait until everything on screen is here
+      if (at(next.id) >= this.front && [...this.live.keys()].some(id => at(id) < this.front)) return
+      this.line.splice(this.line.indexOf(next), 1)
+      this.live.set(next.id, new AbortController()); next.go()
+    }
+  }
+
   private async fetch(id: Model) {
-    if (this.busy >= 4) await new Promise<void>(go => this.line.push(go))
-    this.busy++
+    await new Promise<void>((go, drop) => { this.line.push({ id, go, drop }); this.pump() })
+    const stop = this.live.get(id)!.signal
     try {
       for (let n = 0; ; n++) {
-        try {
-          const r = await fetch(`${import.meta.env.BASE_URL}models/${id}.glb?v=${__MODELS__}`, { signal: AbortSignal.timeout(25000), cache: n ? 'reload' : 'default' })
-          if (!r.ok) throw new Error(`${id}: ${r.status}`)
-          return await this.loader.parseAsync(await r.arrayBuffer(), '')
-        } catch (e) {
-          if (n === 3) throw e
+        try { return await this.loader.parseAsync(await this.bytes(id, stop, n), '') }
+        catch (e) {
+          if (n === 3 || stop.aborted) throw e
           await new Promise(go => setTimeout(go, 400 * 2 ** n))
         }
       }
-    } finally { this.busy--; this.line.shift()?.() }
+    } finally { this.live.delete(id); this.pump() }
+  }
+
+  /** From the phone if it was ever here before. Slow is fine; only a download that stops moving is given up. */
+  private async bytes(id: Model, stop: AbortSignal, n: number) {
+    const url = `${import.meta.env.BASE_URL}models/${id}.glb?v=${__MODELS__}`, box = await shelf
+    const had = n ? undefined : await box?.match(url).catch(() => undefined)
+    if (had) return had.arrayBuffer()
+    const c = new AbortController(), end = () => c.abort(); stop.addEventListener('abort', end)
+    let t = setTimeout(end, 15000)
+    try {
+      const r = await fetch(url, { signal: c.signal, cache: n ? 'reload' : 'default' })
+      if (!r.ok) throw new Error(`${id}: ${r.status}`)
+      const parts: BlobPart[] = [], from = r.body!.getReader()
+      for (;;) {
+        const { done, value } = await from.read(); if (done) break
+        parts.push(value); clearTimeout(t); t = setTimeout(end, 15000)
+      }
+      const all = new Blob(parts)
+      box?.put(url, new Response(all)).catch(() => {})
+      return await all.arrayBuffer()
+    } finally { clearTimeout(t); stop.removeEventListener('abort', end) }
   }
 
   get(id: Model) {
@@ -77,7 +138,7 @@ class Stock {
         g.scene.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) subs.push({ geometry: unpack(m), material: m.material as THREE.Material }) })
         return subs
       })
-      p.catch(() => this.held.delete(id))
+      const mine = p; p.catch(() => { if (this.held.get(id) === mine) this.held.delete(id) })
       this.held.set(id, p)
     }
     return p
@@ -120,6 +181,9 @@ class Item {
   private ticket = 0
   private shade?: THREE.MeshDepthMaterial
   private want = false
+  private flat: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = []
+  private flats: { o: THREE.Object3D; side: number }[] = []
+  private asked = false
   /** Where the outfit's trouser legs end; shoes stand under them. */
   stance = [.1, 0]
   /** Height above which another worn piece hides this one. */
@@ -143,7 +207,28 @@ class Item {
     this.x.set(this.centre.x); this.y.set(this.centre.y); this.z.set(this.centre.z)
   }
 
+  /** Something of it can be seen: the photograph, or the thing itself. */
+  get here() { return this.warm || this.flat.length > 0 }
+  get touch(): THREE.Mesh[] { return this.warm ? this.meshes : this.flat }
+
+  async picture() {
+    if (this.asked) return
+    this.asked = true
+    const map = await photo(this.def.model); if (!map) { this.asked = false; return }
+    const { min, max, kind } = this.meta
+    const mat = new THREE.MeshBasicMaterial({ map, transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide, opacity: this.warm ? 0 : 1 })
+    for (const side of kind === 'shoe' ? [1, -1] : [0]) {
+      const g = new THREE.Group(), m = new THREE.Mesh(new THREE.PlaneGeometry(max[0] - min[0], max[1] - min[1]), mat)
+      m.position.set((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, max[2]); m.userData.item = this
+      m.renderOrder = kind === 'shoe' ? 1 : kind === 'bottom' ? 2 : kind === 'top' ? 3 : 4
+      if (side) { this.flats.push({ o: g, side }); if (side < 0) g.scale.x = -1 }
+      g.add(m); this.flat.push(m); this.inner.add(g)
+    }
+    this.stand()
+  }
+
   async load() {
+    this.picture()
     if (this.want) return
     this.want = true
     const ticket = ++this.ticket
@@ -170,12 +255,13 @@ class Item {
     this.want = this.ready = this.warm = false; this.ticket++
     // its shaders may still be compiling: let that finish before letting go
     const old = this.meshes.map(m => m.material as THREE.Material); setTimeout(() => old.forEach(m => m.dispose()), 3000)
-    this.meshes = []; this.pair = []; this.inner.clear(); this.sag.set(1)
+    this.meshes.forEach(m => m.parent?.removeFromParent()); this.meshes = []; this.pair = []; this.sag.set(1)
+    if (this.flat[0]) { this.flat[0].material.opacity = 1; this.flat[0].material.map!.dispose() }
   }
 
   private stand() {
     const t = this.together.x
-    for (const { o, side } of this.pair) { o.position.x = side * lerp(this.stance[0], .078, t); o.position.z = lerp(this.stance[1], side * .03, t); o.rotation.y = side * lerp(.14, .03, t) }
+    for (const { o, side } of [...this.pair, ...this.flats]) { o.position.x = side * lerp(this.stance[0], .078, t); o.position.z = lerp(this.stance[1], side * .03, t); o.rotation.y = side * lerp(.14, .03, t) }
   }
 
   poke(hit: THREE.Intersection) {
@@ -191,8 +277,11 @@ class Item {
     this.holder.position.set(this.x.x, this.y.x, this.z.x)
     this.holder.scale.setScalar(Math.max(.0001, this.s.x))
     this.holder.rotation.set(this.tilt, this.r.x, 0)
-    this.holder.visible = this.warm && !this.away && this.s.x > .02
-    if (this.pair.length) this.stand()
+    this.holder.visible = this.here && !this.away && this.s.x > .02
+    if (this.pair.length || this.flats.length) this.stand()
+    const f = this.flat[0]?.material
+    if (f) { f.opacity = this.warm ? f.opacity * Math.exp(-dt * 11) : 1; for (const m of this.flat) m.visible = f.opacity > .02 }
+    for (const m of this.meshes) m.visible = this.warm
     this.m.uClip.value = this.under > 8 ? 9 : lerp(this.under, this.meta.max[1] + .1, clamp(this.together.x, 0, 1))
     this.m.uSag.value = clamp(this.sag.x, -.15, 1)
     this.m.uDent.value = this.dent.to(this.pressed ? (this.soft ? .03 : 0) : 0, dt)
@@ -330,17 +419,19 @@ export class Stage {
       const blob = this.shade(); this.blobs.push(blob); a.group.add(blob)
     }
     this.floor = this.shade(); this.floor.material.opacity = 0; this.scene.add(this.floor)
+    // open as soon as the first look can be seen: its photographs, or the garments if those win
     const first = this.actors[useStore.getState().at].items.filter(i => i.def.worn)
     let done = 0
-    const loads = first.map(i => i.load().then(() => progress(++done / first.length))), all = Promise.all(loads)
-    // open on the main garment; the rest of the look fills in as it lands
-    const main = Math.max(0, first.findIndex(i => models[i.def.model].kind === 'top'))
-    await loads[main]
-    if (!first[main].ready) await all
-    if (!first.some(i => i.ready)) throw new Error('no models')
+    this.supply()
+    await Promise.all(first.map(i => photo(i.def.model).then(() => i.picture()).then(() => progress(++done / first.length))))
+    for (let n = 0; !first.some(i => i.here || i.ready); n++) {
+      if (n > 240 || !this.alive) throw new Error('no clothes')
+      await new Promise(go => setTimeout(go, 250))
+    }
     if (!this.alive) return
-    this.need = first
-    all.then(() => { if (this.alive) this.supply() })   // neighbours wait their turn
+    // then everyone's, so no page is ever empty
+    const rest = this.actors.flatMap(a => a.items).sort((a, b) => Number(b.def.worn) - Number(a.def.worn))
+    ;(async () => { for (let n = 0; n < rest.length && this.alive; n += 6) await Promise.all(rest.slice(n, n + 6).map(i => i.picture())) })()
     this.resize()
     this.last = performance.now()
     const loop = (t: number) => {
@@ -370,6 +461,7 @@ export class Stage {
     const ids = new Set(need.map(i => i.def.model))
     for (const it of [...this.actors.flatMap(a => a.items), ...this.rack.items]) if (!ids.has(it.def.model)) it.unload()
     this.stock.keep(ids)
+    this.stock.want([...ids], new Set(need.filter(i => this.actors[s.at].items.includes(i) || this.rack.items.includes(i)).map(i => i.def.model)).size)
     need.forEach(i => i.load())
     this.need = need
   }
@@ -447,7 +539,7 @@ export class Stage {
   private hit(x: number, y: number) {
     const a = this.active()
     this.ray.setFromCamera(new THREE.Vector2(x / this.vw * 2 - 1, 1 - y / this.vh * 2), this.cam)
-    const meshes = a.items.filter(i => i.holder.visible && i.sag.x < .6).flatMap(i => i.meshes)
+    const meshes = a.items.filter(i => i.holder.visible && i.sag.x < .6).flatMap(i => i.touch)
     const h = this.ray.intersectObjects(meshes, false)[0]
     return h ? { h, item: h.object.userData.item as Item } : null
   }
@@ -756,8 +848,8 @@ export class Stage {
       // arriving from off stage: come back from below rather than from nowhere
       if (figure && it.def.worn && it.y.x < this.baseY - this.viewH * .8) it.y.set(this.baseY - this.viewH * .8)
       const lagK = figure ? 1 : .9 + .3 * ((n * 37) % 10) / 10
-      it.x.to(x, dt * lagK); it.y.to(y, dt * lagK); it.z.to(z, dt); it.s.to(it.warm ? k : 0, dt * lagK); it.r.to(r, dt)
-      it.sag.to(it.warm ? sag : 1, dt); it.together.to(figure ? 0 : 1, dt)
+      it.x.to(x, dt * lagK); it.y.to(y, dt * lagK); it.z.to(z, dt); it.s.to(it.here ? k : 0, dt * lagK); it.r.to(r, dt)
+      it.sag.to(it.here ? sag : 1, dt); it.together.to(figure ? 0 : 1, dt)
       const reach = figure ? 0 : it.size.length() * .55 * it.s.x
       it.away = !figure && Math.abs(it.y.x + a.group.position.y - this.baseY) - reach > this.viewH * .53
       const own = mode === 'figure' ? twist : clamp(it.r.v * .04, -.35, .35)
@@ -770,7 +862,7 @@ export class Stage {
   /** A soft shadow under the open piece, so it hangs in a room and not on a page. */
   private ground(dt: number) {
     const s = useStore.getState(), it = s.piece ? this.active().items.find(i => i.def.id === s.piece) : null, m = this.floor.material
-    const on = it?.warm && this.leaving?.it !== it ? .26 * clamp(1 - Math.abs(it.y.x - this.restY()) * 1.6, 0, 1) : 0
+    const on = it?.here && this.leaving?.it !== it ? .26 * clamp(1 - Math.abs(it.y.x - this.restY()) * 1.6, 0, 1) : 0
     m.opacity += (on - m.opacity) * (1 - Math.exp(-dt * 9)); this.floor.visible = m.opacity > .01
     if (!it) return
     this.floor.position.set(it.x.x, Math.max(this.baseY - this.viewH / 2 + (EDGE + this.bar + 22) * this.u, this.restY() - it.solo.y * it.s.x / 2 - .07), .05)
@@ -847,7 +939,7 @@ export class Stage {
 
   /** Trade resolution for smoothness on slower phones, within the first second of trouble. */
   private pace(raw: number) {
-    if (raw > .25 || this.settled || this.need.some(i => !i.warm)) { this.frames = this.slow = 0; return }
+    if (raw > .25 || this.settled || this.need.some(i => i.ready && !i.warm)) { this.frames = this.slow = 0; return }
     this.frames++; this.slow += raw
     if (this.frames < 40) return
     const mean = this.slow / this.frames; this.frames = this.slow = 0

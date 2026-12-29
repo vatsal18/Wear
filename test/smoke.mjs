@@ -109,6 +109,14 @@ await step('clothes come back after the device takes the graphics memory', async
   await p.waitForTimeout(1500); await p.waitForSelector('footer', { timeout: 30000 }); await tap('People'); await p.waitForTimeout(4000)
   const n = await inked(); assert.ok(n > .1, 'inked ' + n)
 })
+await step('no page is empty even when no garment ever arrives', async () => {
+  await p.evaluate(async () => { for (const k of await caches.keys()) await caches.delete(k) })
+  await ctx.route('**/models/*', () => {})
+  await open(); await p.waitForTimeout(2500); assert.ok(await inked() > .1)
+  await p.keyboard.press('ArrowDown'); await p.waitForTimeout(3000); assert.ok(await inked() > .1)
+  await tap("Kabir's wardrobe"); await p.waitForTimeout(3000); assert.ok(await inked() > .05)
+  await ctx.unroute('**/models/*')
+})
 await step('clothes arrive over a connection that keeps dropping', async () => {
   const seen = new Set()
   await ctx.route('**/models/*', r => seen.has(r.request().url()) ? r.continue() : (seen.add(r.request().url()), r.abort()))
