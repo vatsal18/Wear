@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
 import { money, shopUrl, type Piece } from '../data'
 import { useStore } from '../store'
-import { Out } from './icons'
+import { Follow, Out } from './icons'
+
+let hinted = false
 
 /** Drag to pump the piece up; at full pressure it hands over to the retailer. */
 export function Buy({ piece }: { piece: Piece }) {
@@ -10,10 +12,16 @@ export function Buy({ piece }: { piece: Piece }) {
   const pass = useRef(false)
   const [p, setP] = useState(0)
   const [held, setHeld] = useState(false)
-  const [nudge, setNudge] = useState(false)
+  const [done, setDone] = useState(false)
 
   const pump = (n: number) => { setP(n); useStore.setState({ pump: n }) }
-  useEffect(() => { pump(0) }, [piece.id])
+  /** The handle leans out and back, turning the piece with it: this slides. */
+  const lean = () => { if (grab.current) return; pump(.17); setTimeout(() => { if (!grab.current) pump(0) }, 300) }
+  useEffect(() => { pump(0); setDone(false) }, [piece.id])
+  useEffect(() => {
+    if (hinted) return
+    const t = setTimeout(() => { hinted = true; lean() }, 1100); return () => clearTimeout(t)
+  }, [])
 
   const down = (e: PointerEvent) => {
     const t = track.current!.getBoundingClientRect(), h = link.current!.getBoundingClientRect()
@@ -34,10 +42,12 @@ export function Buy({ piece }: { piece: Piece }) {
     if (p > .92) {
       pump(1); navigator.vibrate?.([12, 40, 18])
       pass.current = true; link.current!.click()
-      setTimeout(() => pump(0), 700)
+      setDone(true)
+      // the shop covers this page: the tick waits to be seen on the way back
+      const rest = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', rest); setTimeout(() => { setDone(false); pump(0) }, 900) }
+      document.addEventListener('visibilitychange', rest); setTimeout(rest, 400)
     } else {
-      if (!g.moved) { setNudge(true); setTimeout(() => setNudge(false), 500) }
-      pump(0)
+      pump(0); if (!g.moved) lean()
     }
   }
   const click = (e: MouseEvent) => {
@@ -47,12 +57,12 @@ export function Buy({ piece }: { piece: Piece }) {
   }
 
   return (
-    <div className="buy" data-glass="1" ref={track} data-held={held} data-nudge={nudge} style={{ '--p': p } as CSSProperties}>
+    <div className="buy" data-glass="1" ref={track} data-held={held} style={{ '--p': p } as CSSProperties}>
       <span className="price">{money(piece.price)}</span>
       <a ref={link} className="puck" href={shopUrl(piece)} target="_blank" rel="noopener noreferrer" draggable={false}
         aria-label={`Buy ${piece.name}, ${money(piece.price)}`}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { grab.current = null; setHeld(false); pump(0) }}
-        onClick={click}><Out /></a>
+        onClick={click}>{done ? <Follow on /> : <Out />}</a>
     </div>
   )
 }

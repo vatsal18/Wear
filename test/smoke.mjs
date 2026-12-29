@@ -92,6 +92,18 @@ await step('racing through people leaves no one undressed', async () => {
   const m = await inked(); assert.ok(m > .1, 'inked ' + m)
   assert.deepEqual(errors, [])
 })
+await step('two taps save, a thumb pulls the piece and lets it settle back', async () => {
+  await open(); await p.waitForTimeout(3000)
+  await p.mouse.click(150, 270); await title('Leather biker'); await p.waitForTimeout(3500)
+  const has = () => p.evaluate(() => JSON.parse(localStorage['wear.v2']).saved.includes('riva/biker'))
+  const save = p.getByRole('button', { name: 'Save', exact: true }); if (await save.getAttribute('aria-pressed') === 'true') await save.click()
+  assert.equal(await has(), false)
+  await p.mouse.dblclick(150, 330); assert.equal(await has(), true)
+  await p.mouse.dblclick(150, 330); assert.equal(await has(), true)
+  await swipe(150, 330, 150, 318); await p.waitForTimeout(800); await title('Leather biker')
+  await swipe(150, 200, 150, 420); await p.waitForTimeout(500); assert.notEqual(await p.locator('h1').textContent(), 'Leather biker')
+  await tap('Close'); await title('Riva')
+})
 await step('clothes come back after the device takes the graphics memory', async () => {
   await p.evaluate(() => document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
   await p.waitForTimeout(1500); await p.waitForSelector('footer', { timeout: 30000 }); await tap('People'); await p.waitForTimeout(4000)

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { money, people, pieceById } from '../data'
 import { Stage } from '../stage/stage'
 import { useStore, type Screen } from '../store'
@@ -176,15 +176,16 @@ function Grid() {
   return <>
     <div className="sr">{list.map(p => <button key={p.id} onClick={() => open(p.id)}>{p.name}, {money(p.price)}</button>)}</div>
     <div className="marks">{list.map(p => <Pin key={p.id} id={p.id} name={p.name} on={saved.includes(p.id)}
+      price={p.price}
       from={screen === 'saved' ? people.find(o => o.pieces.includes(p))?.name : undefined} />)}</div>
   </>
 }
 
-function Pin({ id, name, on, from }: { id: string; name: string; on: boolean; from?: string }) {
+function Pin({ id, name, on, price, from }: { id: string; name: string; on: boolean; price: number; from?: string }) {
   const save = useStore(s => s.save), mark = useRef<HTMLSpanElement>(null)
   return (
     <button data-pin={id} aria-label={`Save ${name}`} aria-pressed={on}
-      onClick={() => { save(id); kick(mark.current, !on); navigator.vibrate?.(on ? 6 : [10, 50, 14]) }}><span ref={mark}><Hanger on={on} /></span>{from && <small>{from}</small>}</button>
+      onClick={() => { save(id); kick(mark.current, !on); navigator.vibrate?.(on ? 6 : [10, 50, 14]) }}><span ref={mark}><Hanger on={on} /></span>{from ? <small>{from}</small> : <small className="cost">{money(price)}</small>}</button>
   )
 }
 
@@ -203,10 +204,18 @@ function Total() {
     }
     raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf)
   }, [sum])
+  // the big name on the page shrinks into this heading
+  const title = useRef<HTMLElement>(null), go = useStore(s => s.go)
+  useLayoutEffect(() => {
+    const el = title.current!; if (screen === 'saved' || calm.matches) return
+    const from = Math.min(innerWidth - 48, innerHeight * (innerWidth < 700 ? .906 : 1)) / el.offsetWidth
+    el.animate([{ transform: `scale(${from})` }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.25, 1.2, .4, 1)' })
+  }, [])
   return (
     <header className="head">
-      <b aria-hidden="true">{screen === 'saved' ? 'Saved' : people[at].name}</b>
+      <b ref={title} data-saved={screen === 'saved'} aria-hidden="true">{screen === 'saved' ? 'Saved' : people[at].name}</b>
       <p className="total">{list.length ? money(n) : 'Nothing yet'}</p>
+      {!list.length && <button className="empty" aria-label="Find something to save" onClick={() => go('feed')}><Hanger /></button>}
     </header>
   )
 }

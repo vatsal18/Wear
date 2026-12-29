@@ -48,6 +48,7 @@ footer { position: absolute; inset: auto 0 0; padding: 0 var(--edge) calc(env(sa
 .marks { position: absolute; inset: 0; pointer-events: none; }
 .marks button { position: absolute; left: -70px; top: -24px; width: 140px; height: 48px; display: flex; align-items: center; justify-content: center; gap: 7px; pointer-events: none; }
 .marks small { font: 400 20px/1 Basteleur, serif; white-space: nowrap; }
+.marks .cost { font: 600 15px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 .marks svg { width: 25px; height: 25px; transition: scale .4s cubic-bezier(.3, 2.2, .5, 1); }
 .marks [data-down] svg { scale: .74; transition-duration: .08s; }
 
@@ -68,11 +69,18 @@ footer { position: absolute; inset: auto 0 0; padding: 0 var(--edge) calc(env(sa
   background: var(--ink); color: var(--ground); touch-action: none; cursor: grab; transition: left .55s cubic-bezier(.3, 1.35, .5, 1), background .35s, color .35s; -webkit-user-drag: none; }
 .puck::before { content: ''; position: absolute; inset: -6px; }
 [data-held=true] .puck { transition: background .35s; cursor: grabbing; }
-[data-nudge=true] .puck { animation: nudge .5s cubic-bezier(.3, 1.4, .5, 1); }
-@keyframes nudge { 40% { transform: translateX(22px); } }
+.buy::before { content: ''; position: absolute; left: 6px; top: 6px; bottom: 6px; width: calc(var(--puck) + (100% - var(--bar)) * var(--p)); border-radius: 32px; background: var(--ink); transition: width .55s cubic-bezier(.3, 1.35, .5, 1); }
+[data-held=true].buy::before { transition: none; }
+
+/* an empty hanger, still moving: someone just took something off it */
+.empty { position: absolute; left: 50%; top: calc(50dvh - 130px); translate: -50% 0; width: 180px; height: 180px; display: grid; place-items: center; pointer-events: auto; }
+.empty svg { width: 150px; height: 150px; transform-origin: 50% 22%; animation: sway 3.4s ease-in-out infinite alternate; transition: scale .4s cubic-bezier(.3, 2, .5, 1); }
+.empty:active svg { scale: .92; }
+@keyframes sway { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
 
 .head { position: absolute; inset: calc(env(safe-area-inset-top) + var(--edge)) var(--edge) auto; text-align: center; pointer-events: none; }
-.head b { display: block; font: 400 clamp(46px, 14.4vw, 84px)/1 Basteleur, serif; animation: settle .6s cubic-bezier(.3, 1.5, .5, 1); }
+.head b { display: block; width: fit-content; margin: 0 auto; transform-origin: 50% 0; will-change: transform; font: 400 clamp(46px, 14.4vw, 84px)/1 Basteleur, serif; }
+.head b[data-saved=true] { animation: settle .6s cubic-bezier(.3, 1.5, .5, 1); }
 @keyframes settle { from { transform: translateY(-14px) scale(1.05, .92); } }
 .total { margin-top: 6px; font-size: clamp(19px, 5.6vw, 26px); line-height: 1.2; font-variant-numeric: tabular-nums; }
 

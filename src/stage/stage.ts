@@ -113,6 +113,7 @@ class Item {
   warm = false
   /** Outside the screen this frame. */
   away = false
+  tilt = 0
   readonly soft: boolean
   private meta
   private pair: { o: THREE.Object3D; side: number }[] = []
@@ -189,7 +190,7 @@ class Item {
   apply(dt: number, twist: number, now: number) {
     this.holder.position.set(this.x.x, this.y.x, this.z.x)
     this.holder.scale.setScalar(Math.max(.0001, this.s.x))
-    this.holder.rotation.y = this.r.x
+    this.holder.rotation.set(this.tilt, this.r.x, 0)
     this.holder.visible = this.warm && !this.away && this.s.x > .02
     if (this.pair.length) this.stand()
     this.m.uClip.value = this.under > 8 ? 9 : lerp(this.under, this.meta.max[1] + .1, clamp(this.together.x, 0, 1))
@@ -204,6 +205,9 @@ class Actor {
   turn = new THREE.Group()
   items: Item[] = []
   yaw = new Spring(0, 60, .85)
+  /** How far the clothes swing on their rail, radians. */
+  swing = new Spring(0, 70, .32)
+  rail = 0
   constructor() { this.group.add(this.turn) }
   add(it: Item) { this.items.push(it); this.turn.add(it.holder) }
 }
@@ -219,6 +223,14 @@ export class Stage {
   private key = new THREE.DirectionalLight('#fff', 1.7)
   private stock = new Stock()
   private stocked = ''
+  /** The open piece held by a thumb, world units; and where it was last frame. */
+  private lift = 0; private lifted = 0
+  private dir = 1
+  private gone: string | null = null
+  private tapped = 0
+  /** 0 while the name is a small heading over the wardrobe, 1 full size. */
+  private grow = new Spring(1, 130, .78)
+  private floor!: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>
   private need: Item[] = []
   private heating = false
   private sent = new WeakSet<THREE.Texture>()
@@ -317,6 +329,7 @@ export class Stage {
       const name = this.sign(p.name); this.names.push(name); a.group.add(name)
       const blob = this.shade(); this.blobs.push(blob); a.group.add(blob)
     }
+    this.floor = this.shade(); this.floor.material.opacity = 0; this.scene.add(this.floor)
     const first = this.actors[useStore.getState().at].items.filter(i => i.def.worn)
     let done = 0
     const loads = first.map(i => i.load().then(() => progress(++done / first.length))), all = Promise.all(loads)
@@ -373,9 +386,11 @@ export class Stage {
         if (n < best) { best = n; lines = l }
       }
     }
-    const px = lines.length > 1 ? 400 : 620, lead = px * .99
+    const px = lines.length > 1 ? 400 : 620
     g.font = `${px}px Basteleur`
     const m = lines.map(l => g.measureText(l)), wide = m.map(k => k.actualBoundingBoxLeft + k.actualBoundingBoxRight)
+    // tails of the first line never touch the second
+    const lead = Math.max(px * .99, ...m.slice(1).map((k, i) => m[i].actualBoundingBoxDescent + k.actualBoundingBoxAscent + px * .07))
     c.width = Math.ceil(Math.max(...wide)) + pad * 2
     c.height = Math.ceil(m[0].actualBoundingBoxAscent + lead * (lines.length - 1) + m[m.length - 1].actualBoundingBoxDescent) + pad * 2
     g.font = `${px}px Basteleur`; g.fillStyle = '#fff'
@@ -422,6 +437,7 @@ export class Stage {
       n.scale.setScalar(width)
       const top = this.baseY + this.viewH * (this.vw < 700 ? .445 : .46) * k
       n.userData.y = top - width * n.userData.ratio / 2
+      n.userData.w = width; n.userData.top = top
       n.position.set(0, n.userData.y, z)
     }
   }
@@ -480,7 +496,7 @@ export class Stage {
           const end = people.length - 1
           if (p < 0) p *= .3; else if (p > end) p = end + (p - end) * .3
           this.pageDrag = p
-        }
+        } else if (s.piece) this.lift = -dy / this.vh * this.viewH * .6
       }
       d.dx = dx; d.dy = dy; d.t = now
     })
@@ -491,15 +507,25 @@ export class Stage {
       if (d.hit) d.hit.pressed = false
       const mark = this.mark; this.mark = null; mark?.removeAttribute('data-down')
       const s = useStore.getState()
-      if (e.type === 'pointercancel') { this.pageDrag = null; return }
+      if (e.type === 'pointercancel') { this.pageDrag = null; this.lift = 0; return }
       if (!d.axis && mark) { mark.click(); return }
-      if (!d.axis) { if (d.hit && !s.piece) s.open(d.hit.def.id); return }
+      if (!d.axis) {
+        if (d.hit && !s.piece) s.open(d.hit.def.id)
+        else if (d.hit) {
+          // two taps on the open piece save it
+          const now = performance.now()
+          if (now - this.tapped < 320) document.querySelector<HTMLElement>('.toggle[aria-label=Save][aria-pressed=false]')?.click()
+          this.tapped = now
+        }
+        return
+      }
       if (d.axis === 'y') {
         if (this.listing()) this.listV = -d.v / this.vh * this.viewH
         else {
           const dir = Math.abs(d.dy) > this.vh * .16 || Math.abs(d.v) > 420 ? -Math.sign(d.dy) : 0
           if (this.pageDrag !== null) { this.pages.x = this.pageDrag; this.pages.v = -d.v / this.vh; this.pageDrag = null }
-          if (dir && (s.piece || s.screen === 'feed')) { s.step(dir); navigator.vibrate?.(8) }
+          if (dir && (s.piece || s.screen === 'feed')) { this.step(dir); navigator.vibrate?.(8) }
+          this.lift = 0
         }
       }
     }
@@ -512,7 +538,7 @@ export class Stage {
       const now = performance.now()
       if (now < this.wheelLock || Math.abs(e.deltaY) < 12) return
       this.wheelLock = now + 650
-      if (s.piece || s.screen === 'feed') s.step(Math.sign(e.deltaY))
+      if (s.piece || s.screen === 'feed') this.step(Math.sign(e.deltaY))
     }, { passive: false })
     on(window, 'keydown', e => {
       const s = useStore.getState()
@@ -520,13 +546,24 @@ export class Stage {
       if (e.key === 'Escape') s.back()
       else if (e.key === 'ArrowLeft') { this.yawV = -5; this.rest = 0 }
       else if (e.key === 'ArrowRight') { this.yawV = 5; this.rest = 0 }
-      else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && (s.piece || s.screen !== 'saved')) { e.preventDefault(); s.step(e.key === 'ArrowDown' ? 1 : -1) }
+      else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && (s.piece || s.screen !== 'saved')) { e.preventDefault(); this.step(e.key === 'ArrowDown' ? 1 : -1) }
     })
     this.off.push(useStore.subscribe((s, p) => {
       if (this.stocked) this.supply()
       if (s.piece !== p.piece || s.closet !== p.closet || s.screen !== p.screen) {
         this.yaw = 0; this.yawV = 0
         if (s.closet !== p.closet || s.screen !== p.screen) { this.list = 0; this.listV = 0 }
+      }
+      if (s.piece !== p.piece) {
+        this.gone = s.piece ? p.piece : null
+        // the next piece comes in from where the thumb is pulling it
+        const it = p.piece && s.piece ? this.active().items.find(i => i.def.id === s.piece) : null
+        if (it) { it.x.set(0); it.y.set(this.restY() - this.dir * this.viewH * .7); it.sag.set(.8) }
+      }
+      if (s.closet !== p.closet && !s.piece) {
+        // the name itself moves between the page and the heading, so it swaps in one frame
+        const n = this.names[s.at]; if (n) n.material.opacity = s.closet || s.screen !== 'feed' ? 0 : 1
+        if (!s.closet) this.grow.set(0)
       }
       if (s.saved.length > p.saved.length && s.piece) {
         const it = this.active().items.find(i => i.def.id === s.piece)
@@ -550,8 +587,8 @@ export class Stage {
     if (!this.listing()) return null
     return [...document.querySelectorAll<HTMLElement>('[data-pin]')].find(el => {
       if (el.style.visibility === 'hidden') return false
-      // the hanger, with room for a thumb; not the owner's name beside it
-      const b = el.firstElementChild!.getBoundingClientRect(); return x > b.left - 12 && x < b.right + 12 && y > b.top - 12 && y < b.bottom + 12
+      // the hanger and what is written beside it, with room for a thumb
+      const b = el.firstElementChild!.getBoundingClientRect(), r = el.lastElementChild!.getBoundingClientRect().right; return x > b.left - 12 && x < r + 12 && y > b.top - 12 && y < b.bottom + 12
     }) ?? null
   }
 
@@ -565,6 +602,9 @@ export class Stage {
     const built = this.renderer.compileAsync(it.holder, this.cam, this.scene).catch(() => {})
     Promise.race([built, new Promise(go => setTimeout(go, 1500))]).then(() => { this.heating = false; if (it.ready) it.warm = true })
   }
+
+  /** Next or previous, and which way things travel. */
+  private step(d: number) { this.dir = d; useStore.getState().step(d) }
 
   private listing() { const s = useStore.getState(); return !s.piece && (s.closet || s.screen === 'saved') }
 
@@ -607,6 +647,7 @@ export class Stage {
       it.m.uPokeN.value.set(0, 0, 1); it.dent.v += .55
     }
 
+    this.grow.to(1, dt)
     this.actors.forEach((a, i) => {
       const off = i - page
       a.group.visible = Math.abs(off) < .995 && rack < .98
@@ -621,7 +662,9 @@ export class Stage {
       const name = this.names[i].material
       name.opacity += ((here && s.screen === 'feed' && mode === 'figure' ? 1 : s.screen === 'feed' && mode === 'figure' ? 1 : 0) - name.opacity) * (1 - Math.exp(-dt * 9))
       // further back means slower on screen: make up the difference so pages stay sealed
-      this.names[i].position.y = this.names[i].userData.y - off * this.viewH * .118
+      const nd = this.names[i].userData, size = i === s.at ? lerp(.44, 1, this.grow.x) : 1
+      this.names[i].scale.setScalar(nd.w * size)
+      this.names[i].position.y = nd.top - nd.w * nd.ratio * size / 2 - off * this.viewH * .118
       this.names[i].position.x = -Math.sin(a.turn.rotation.y) * .05
       const blob = this.blobs[i].material
       blob.opacity += ((here && mode !== 'figure' ? 0 : .5) - blob.opacity) * (1 - Math.exp(-dt * 8))
@@ -634,6 +677,8 @@ export class Stage {
       this.pose(this.rack, mode === 'piece' ? 'piece' : 'closet', dt, now, 0, sway)
     }
 
+    this.lifted = this.lift
+    this.ground(dt)
     this.caption(dt)
     this.panes(dt)
     this.edges(dt, mode, page)
@@ -662,9 +707,15 @@ export class Stage {
     const topPad = (this.head + EDGE) * this.u, botPad = (EDGE * 1.5 + this.bar) * this.u
     if (mode === 'closet') this.listMax = Math.max(0, Math.ceil(list.length / cols) * ch + topPad + botPad - this.viewH)
     const topY = this.baseY + this.viewH / 2 - topPad
+    // the grid is fixed to the finger; the clothes swing from it like things on a rail
+    const slid = mode === 'closet' ? this.list - a.rail : 0, pull = mode === 'piece' ? this.lift - this.lifted : 0
+    a.rail = this.list
+    const swing = this.calm ? 0 : a.swing.to(clamp((slid + pull) / Math.max(dt, .008) * -.13, -.5, .5), dt)
 
     a.items.forEach((it, n) => {
       const i = list.indexOf(it)
+      if (i >= 0) it.y.x += slid
+      it.tilt = figure ? 0 : swing * (.7 + .6 * ((n * 53) % 10) / 10)
       let x = it.centre.x, y = it.centre.y, z = it.centre.z, k = it.def.worn ? 1 : 0, r = 0, sag = 0
       if (figure) {
         // empties as it leaves the page, fills as it arrives, feet first
@@ -683,7 +734,7 @@ export class Stage {
       } else if (it.def.id === s.piece) {
         const room = this.viewH * (this.vh < 620 ? .54 : .62)
         k = Math.min(Math.min(this.inner, 2.1) * (it.soft ? 1 : .9) / Math.max(it.solo.x, Math.hypot(it.solo.x, it.solo.z) * .82), room / it.solo.y, 7.5)
-        x = 0; y = this.restY(); z = .1; r = this.yaw + it.face + sway * 1.6
+        it.y.x += pull; x = 0; y = this.restY() + this.lift; z = .1; r = this.yaw + it.face + sway * 1.6
         // dragging the price turns it all the way round, one last look
         r += s.pump * 6.28318
         k *= 1 + s.pump * .04
@@ -696,8 +747,11 @@ export class Stage {
         }
       } else {
         // everyone else exhales and drops out of the way
-        k = it.def.worn && !s.closet && a !== this.rack ? .9 : 0; sag = 1; y = it.y.x - this.viewH * .35
-        if (it.y.x < this.baseY - this.viewH) { y = it.y.x; k = 0 }
+        k = it.def.worn && !s.closet && a !== this.rack ? .9 : 0; sag = 1
+        const way = it.def.id === this.gone ? this.dir : -1
+        if (it.def.id === this.gone) k = it.s.x > .02 ? it.s.x : 0
+        y = it.y.x + way * this.viewH * .35
+        if (Math.abs(it.y.x - this.baseY) > this.viewH) { y = it.y.x; k = 0 }
       }
       // arriving from off stage: come back from below rather than from nowhere
       if (figure && it.def.worn && it.y.x < this.baseY - this.viewH * .8) it.y.set(this.baseY - this.viewH * .8)
@@ -712,6 +766,16 @@ export class Stage {
   }
 
   private restY() { return this.baseY + this.viewH * (this.vw / this.vh > .8 ? -.02 : .035) }
+
+  /** A soft shadow under the open piece, so it hangs in a room and not on a page. */
+  private ground(dt: number) {
+    const s = useStore.getState(), it = s.piece ? this.active().items.find(i => i.def.id === s.piece) : null, m = this.floor.material
+    const on = it?.warm && this.leaving?.it !== it ? .26 * clamp(1 - Math.abs(it.y.x - this.restY()) * 1.6, 0, 1) : 0
+    m.opacity += (on - m.opacity) * (1 - Math.exp(-dt * 9)); this.floor.visible = m.opacity > .01
+    if (!it) return
+    this.floor.position.set(it.x.x, Math.max(this.baseY - this.viewH / 2 + (EDGE + this.bar + 22) * this.u, this.restY() - it.solo.y * it.s.x / 2 - .07), .05)
+    this.floor.scale.set(it.solo.x * it.s.x * 1.25, 1, 1)
+  }
 
   /** The open piece's name, set as large as the page allows, behind it. */
   private caption(dt: number) {
