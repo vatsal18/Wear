@@ -3,7 +3,7 @@ import meta from './models.json'
 /** Sample catalogue. People and prices are fictional; swap this file for an API response. */
 export type Model = keyof typeof meta
 
-export interface Meta { kind: 'top' | 'bottom' | 'shoe' | 'glasses' | 'hat' | 'phones' | 'bag' | 'watch'; min: number[]; max: number[]; ankle?: number[]; /** Trousers wide enough to fall over a boot. */ over?: boolean; /** Has its own inner layer. */ lined?: boolean }
+export interface Meta { kind: 'top' | 'bottom' | 'shoe' | 'glasses' | 'hat' | 'phones' | 'bag' | 'watch'; belt?: boolean; fabric?: 'leather' | 'twill' | 'jersey' | 'knit' | 'wool'; min: number[]; max: number[]; ankle?: number[]; /** Trousers wide enough to fall over a boot. */ over?: boolean; /** Has its own inner layer. */ lined?: boolean }
 export const models = meta as unknown as Record<Model, Meta>
 
 export interface Piece {

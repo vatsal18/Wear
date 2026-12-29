@@ -37,7 +37,8 @@ export function unpack(mesh: THREE.Mesh): THREE.BufferGeometry {
   }
   out.setAttribute('position', new THREE.BufferAttribute(P, 3))
   out.setAttribute('normal', new THREE.BufferAttribute(N, 3))
-  for (const k of ['uv', 'uv1', 'uv2']) if (g.attributes[k]) out.setAttribute(k, g.attributes[k])
+  for (const k of ['uv', 'uv1', 'uv2', '_ao']) if (g.attributes[k]) out.setAttribute(k, g.attributes[k])
+  if (!g.attributes._ao) out.setAttribute('_ao', new THREE.BufferAttribute(new Uint8Array(n).fill(255), 1, true))
   out.setIndex(g.index)
   if (!nor) out.computeVertexNormals()
   out.computeBoundingBox(); out.computeBoundingSphere()
@@ -238,7 +239,7 @@ class Item {
     const subs = await this.stock.get(this.def.model).catch(() => null)
     if (ticket !== this.ticket) return
     if (!subs) { this.want = false; return }
-    const mats = subs.map(s => cloth(s.material, this.m, this.soft, this.meta.lined))
+    const mats = subs.map(s => cloth(s.material, this.m, this.soft, this.meta.lined, this.meta.fabric))
     this.shade ??= shadow(this.m)
     const put = (side: number) => {
       const g = new THREE.Group()
@@ -285,6 +286,7 @@ class Item {
     const f = this.flat[0]?.material
     if (f) { f.opacity = this.warm ? f.opacity * Math.exp(-dt * 11) : 1; for (const m of this.flat) { m.visible = f.opacity > .02; if (this.meta.kind === 'shoe') m.renderOrder = this.under > 8 ? 2.5 : 1 } }
     for (const m of this.meshes) m.visible = this.warm
+    this.m.uTuck.value = this.meta.belt ? .05 * (1 - clamp(this.together.x, 0, 1)) : 0
     this.m.uClip.value = this.under > 8 ? 9 : lerp(this.under, this.meta.max[1] + .1, clamp(this.together.x, 0, 1))
     this.m.uSag.value = clamp(this.sag.x, -.15, 1)
     this.m.uDent.value = this.dent.to(this.pressed ? (this.soft ? .03 : 0) : 0, dt)

@@ -5,7 +5,8 @@
   "height": 0.66,
   "top": 1.53,
   "arms": 20,
-  "uid": "af54b2e2d2ba4fbdafc08856d3d0c77b"
+  "uid": "af54b2e2d2ba4fbdafc08856d3d0c77b",
+  "fabric": "leather"
  },
  "cropped-biker": {
   "src": "cbea02",
@@ -13,7 +14,8 @@
   "height": 0.5,
   "top": 1.53,
   "arms": 20,
-  "uid": "cbea02f813454fdb88ddf695dad0ba95"
+  "uid": "cbea02f813454fdb88ddf695dad0ba95",
+  "fabric": "leather"
  },
  "hooded-leather": {
   "src": "217336",
@@ -21,7 +23,8 @@
   "height": 0.68,
   "top": 1.56,
   "arms": 20,
-  "uid": "2173363329634b739acc74150889dc16"
+  "uid": "2173363329634b739acc74150889dc16",
+  "fabric": "leather"
  },
  "shearling": {
   "src": "7a83e4",
@@ -102,7 +105,8 @@
      0.12
     ]
    ]
-  ]
+  ],
+  "fabric": "wool"
  },
  "frock-coat": {
   "src": "bb2d52",
@@ -110,7 +114,8 @@
   "height": 1.12,
   "top": 1.55,
   "arms": 18,
-  "uid": "bb2d52721c394447904afa41f70ca56c"
+  "uid": "bb2d52721c394447904afa41f70ca56c",
+  "fabric": "wool"
  },
  "trench-dress": {
   "src": "e31287",
@@ -118,7 +123,8 @@
   "height": 0.98,
   "top": 1.54,
   "arms": 22,
-  "uid": "e31287fefdfb444aaae36ce68fa5ce16"
+  "uid": "e31287fefdfb444aaae36ce68fa5ce16",
+  "fabric": "twill"
  },
  "leopard-coat": {
   "src": "d0619d",
@@ -159,17 +165,23 @@
   "height": 0.82,
   "top": 1.58,
   "arms": 20,
-  "uid": "2dffc6fe260343ea8c768ff498bd348a"
+  "uid": "2dffc6fe260343ea8c768ff498bd348a",
+  "fabric": "wool"
  },
  "drape-hoodie": {
   "src": "3d9ec9",
   "kind": "top",
   "height": 0.96,
   "top": 1.8,
-  "tris": 52000,
+  "tris": 46000,
   "smooth": true,
   "uid": "3d9ec96f668a4665a34def2b2550a837",
-  "lined": true
+  "lined": true,
+  "fabric": "jersey",
+  "grade": {
+   "rough": 0.95
+  },
+  "layered": true
  },
  "knit-hoodie": {
   "src": "562280",
@@ -177,7 +189,8 @@
   "height": 0.76,
   "top": 1.62,
   "arms": 20,
-  "uid": "562280813fa74612a89369d4b791e011"
+  "uid": "562280813fa74612a89369d4b791e011",
+  "fabric": "wool"
  },
  "roll-neck": {
   "src": "7075ff",
@@ -185,7 +198,8 @@
   "height": 0.7,
   "top": 1.6,
   "arms": 20,
-  "uid": "7075ff0a93d14fdd8cf34121f0897777"
+  "uid": "7075ff0a93d14fdd8cf34121f0897777",
+  "fabric": "wool"
  },
  "rust-roll-neck": {
   "src": "f47f3f",
@@ -193,28 +207,48 @@
   "height": 0.72,
   "top": 1.61,
   "arms": 20,
-  "uid": "f47f3f0762054e28835e20d31d05ae10"
+  "uid": "f47f3f0762054e28835e20d31d05ae10",
+  "fabric": "wool"
  },
  "lilac-knit": {
   "src": "abb291",
   "kind": "top",
   "height": 0.68,
   "top": 1.52,
-  "uid": "abb2916c07214d9d95cd70bd2dafa8fc"
+  "uid": "abb2916c07214d9d95cd70bd2dafa8fc",
+  "fabric": "knit",
+  "grade": {
+   "color": [
+    0.37,
+    0.27,
+    0.42
+   ]
+  }
  },
  "flannel": {
   "src": "996c8d",
   "kind": "top",
   "height": 0.76,
   "top": 1.56,
-  "uid": "996c8d78905f433183ac368086580f82"
+  "uid": "996c8d78905f433183ac368086580f82",
+  "fabric": "wool",
+  "grade": {
+   "saturation": 0.85,
+   "gain": 0.8,
+   "lift": 8
+  }
  },
  "rugby": {
   "src": "7c8a4d",
   "kind": "top",
   "height": 0.74,
   "top": 1.55,
-  "uid": "7c8a4dede482474fa5a74f24c6fc5e81"
+  "uid": "7c8a4dede482474fa5a74f24c6fc5e81",
+  "fabric": "jersey",
+  "grade": {
+   "gain": 0.9,
+   "lift": 6
+  }
  },
  "cream-shirt": {
   "src": "111eb3",
@@ -224,35 +258,47 @@
   "arms": 20,
   "uid": "111eb353859b4add8742f5cc917935d6",
   "lined": true,
-  "tris": 45000
+  "tris": 45000,
+  "fabric": "twill",
+  "grade": {
+   "saturation": 0.42,
+   "gain": 0.96
+  }
  },
- "rib-dress": { "tex": 640,
+ "rib-dress": {
+  "tex": 640,
   "src": "700755",
   "kind": "top",
   "height": 0.92,
   "top": 1.48,
-  "uid": "700755ac7a7b4eafa7d62664c95fb8ec"
+  "uid": "700755ac7a7b4eafa7d62664c95fb8ec",
+  "fabric": "wool",
+  "tris": 24000,
+  "q": 64
  },
  "black-jeans": {
   "src": "83dd19",
   "kind": "bottom",
   "height": 0.98,
   "top": 1.05,
-  "uid": "83dd191f82f84b94b8db0c77692729fc"
+  "uid": "83dd191f82f84b94b8db0c77692729fc",
+  "fabric": "twill"
  },
  "sweatpants": {
   "src": "0ff944",
   "kind": "bottom",
   "height": 0.98,
   "top": 1.05,
-  "uid": "0ff94403111942889255f764cb97ba66"
+  "uid": "0ff94403111942889255f764cb97ba66",
+  "fabric": "jersey"
  },
  "blue-jeans": {
   "src": "42c9ae",
   "kind": "bottom",
   "height": 1.0,
   "top": 1.05,
-  "uid": "42c9ae9b6b724735851cb72417c296c5"
+  "uid": "42c9ae9b6b724735851cb72417c296c5",
+  "fabric": "twill"
  },
  "cargo": {
   "src": "50fd33",
@@ -260,14 +306,16 @@
   "height": 0.99,
   "top": 1.05,
   "uid": "50fd334123164e3eaeb95fffd88f166b",
-  "over": true
+  "over": true,
+  "fabric": "twill"
  },
  "field-pants": {
   "src": "fff79a",
   "kind": "bottom",
   "height": 0.97,
   "top": 1.05,
-  "uid": "fff79a40d1034ee58e18c689b75bd10e"
+  "uid": "fff79a40d1034ee58e18c689b75bd10e",
+  "fabric": "twill"
  },
  "track-pants": {
   "src": "ab60ac",
@@ -275,28 +323,33 @@
   "height": 0.97,
   "top": 1.05,
   "uid": "ab60ac3b282e446ba3987fa936b13d9d",
-  "over": true
+  "over": true,
+  "fabric": "jersey"
  },
  "tapered": {
   "src": "836ccb",
   "kind": "bottom",
   "height": 0.95,
   "top": 1.05,
-  "uid": "836ccbe0600f44ceb0c7b4c217843fe4"
+  "uid": "836ccbe0600f44ceb0c7b4c217843fe4",
+  "fabric": "twill"
  },
  "tie-pants": {
   "src": "fd6ad2",
   "kind": "bottom",
   "height": 0.96,
   "top": 1.05,
-  "uid": "fd6ad281b6944d90b26adb78f1f37989"
+  "uid": "fd6ad281b6944d90b26adb78f1f37989",
+  "fabric": "twill"
  },
  "kilt": {
   "src": "7a1869",
   "kind": "bottom",
   "height": 0.44,
   "top": 1.06,
-  "uid": "7a1869479e58422b84ad18533b5b4439"
+  "uid": "7a1869479e58422b84ad18533b5b4439",
+  "fabric": "wool",
+  "belt": true
  },
  "red-maxi": {
   "src": "8da4f9",
@@ -305,7 +358,12 @@
   "top": 1.1,
   "uid": "8da4f9b6f62b4e8a9f01fb9442199808",
   "lined": true,
-  "tris": 45000
+  "tris": 45000,
+  "fabric": "jersey",
+  "grade": {
+   "saturation": 0.8,
+   "gain": 0.86
+  }
  },
  "pleated-maxi": {
   "src": "454285",
@@ -314,7 +372,15 @@
   "top": 1.06,
   "uid": "454285365cd44de1961acdf7cb6f3fe5",
   "lined": true,
-  "tris": 45000
+  "tris": 45000,
+  "fabric": "jersey",
+  "grade": {
+   "color": [
+    0.47,
+    0.54,
+    0.66
+   ]
+  }
  },
  "stilettos": {
   "src": "8202cb",
@@ -378,7 +444,8 @@
   "kind": "bag",
   "height": 0.42,
   "smooth": true,
-  "uid": "96b255f1a8844de18a97ccad657bc6ca"
+  "uid": "96b255f1a8844de18a97ccad657bc6ca",
+  "fabric": "leather"
  },
  "cream-tote": {
   "src": "4bedae",
@@ -391,13 +458,18 @@
   "kind": "bag",
   "height": 0.26,
   "smooth": true,
-  "uid": "0c32b5e717bd4a76a0420120f919e003"
+  "uid": "0c32b5e717bd4a76a0420120f919e003",
+  "fabric": "leather",
+  "tris": 30000,
+  "error": 0.001,
+  "layered": true
  },
  "satchel": {
   "src": "794260",
   "kind": "bag",
   "height": 0.4,
-  "uid": "794260e00fa44910b073f89fbcab2885"
+  "uid": "794260e00fa44910b073f89fbcab2885",
+  "fabric": "leather"
  },
  "slim-shades": {
   "src": "8368a9",
@@ -424,21 +496,24 @@
   "kind": "hat",
   "width": 0.215,
   "base": 1.7,
-  "uid": "edb7f2c044b64d5da40484495239fee3"
+  "uid": "edb7f2c044b64d5da40484495239fee3",
+  "fabric": "wool"
  },
  "grey-beanie": {
   "src": "ff6dc8",
   "kind": "hat",
   "width": 0.215,
   "base": 1.72,
-  "uid": "ff6dc83c818c4e2aa722cb89e6ada577"
+  "uid": "ff6dc83c818c4e2aa722cb89e6ada577",
+  "fabric": "wool"
  },
  "bucket": {
   "src": "38d07c",
   "kind": "hat",
   "width": 0.33,
   "base": 1.72,
-  "uid": "38d07cea51d04e9fb419376d1fdaa77e"
+  "uid": "38d07cea51d04e9fb419376d1fdaa77e",
+  "fabric": "twill"
  },
  "blue-bucket": {
   "src": "5206aa",
@@ -446,7 +521,7 @@
   "width": 0.3,
   "base": 1.72,
   "uid": "5206aa93bce448a8b936ce763cfc245d",
-  "tris": 60000
+  "tris": 44000
  },
  "studio-cans": {
   "src": "c7d3e2",
@@ -463,6 +538,14 @@
   "kind": "watch",
   "rot": -90,
   "uid": "cd471b55a205468ba87a2e8494a99746",
-  "pitch": 30
+  "pitch": 30,
+  "grade": {
+   "metal": "^(bodychains|bodymain|nutstwo)",
+   "steel": [
+    0.6,
+    0.6,
+    0.62
+   ]
+  }
  }
 }
