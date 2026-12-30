@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { money, people, pieceById } from '../data'
+import { allPieces, money, people, pieceById, still } from '../data'
 import { Stage } from '../stage/stage'
 import { share } from '../route'
 import { useStore, type Screen } from '../store'
 import { Buy } from './Buy'
-import { Back, Closet, Fit, Follow, Form, Hanger, Lens, Names, Send, Shuffle } from './icons'
+import { Back, Closet, Deal, Fit, Follow, Form, Hanger, Lens, Names, Send, Shuffle } from './icons'
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 /** The mark answers a toggle: it swings when something goes on, shrugs when it comes off. */
@@ -59,7 +59,7 @@ export function App() {
         {(s.closet || s.screen === 'saved') && !piece && <><Total key={s.screen + s.look} />{!s.look && <Grid />}</>}
 
         <footer>
-          {piece ? (
+          {s.deck ? <Hand /> : piece ? (
             <div className="row">
               <button className="round" data-glass="1" aria-label="Close" onClick={s.back}><Back /></button>
               <Buy piece={piece} />
@@ -77,6 +77,7 @@ export function App() {
               {s.screen === 'feed' && !s.closet && (
                 <Toggle key={person.id} label={`Follow ${person.name}`} on={s.following.includes(person.id)} flip={() => s.follow(person.id)}><Follow on={s.following.includes(person.id)} /></Toggle>
               )}
+              {s.screen === 'saved' && s.saved.length > 0 && s.saved.length < allPieces.length && <button className="round" data-glass="1" aria-label="Deal more" onClick={s.deal}><Deal /></button>}
               <Dock />
               {s.screen === 'saved' && s.saved.length > 1 && <button className="round" data-glass="1" aria-label="Wear together" onClick={s.openLook}><Form /></button>}
               {s.screen === 'feed' && (s.closet
@@ -122,6 +123,28 @@ function Mix() {
       if (!calm.matches) mark.current!.animate([{ transform: 'none' }, { transform: 'scaleY(-1.15)', offset: .5 }, { transform: 'scaleY(1)' }], { duration: 420, easing: 'cubic-bezier(.3, 1.3, .5, 1)' })
     }}><span ref={mark} style={{ transformOrigin: '50% 50%' }}><Shuffle /></span></button>
   )
+}
+
+/** Pieces come one at a time: on to the rail, or away. The buttons and a sideways flick do the same. */
+function Hand() {
+  const { deck, piece, saved, met, decide, back } = useStore(), at = deck!.indexOf(piece!)
+  const no = useRef<HTMLSpanElement>(null), yes = useRef<HTMLSpanElement>(null)
+  // a flick kicks the same mark as a tap
+  const was = useRef(at)
+  useEffect(() => {
+    if (was.current === at) return
+    const kept = saved.includes(deck![at - 1]); was.current = at; kick(kept ? yes.current : no.current, kept)
+  }, [at])
+  return <>
+    <div className="ask"><p>Would you wear it?</p><button onClick={back}>{met ? 'Done' : 'Skip'}</button></div>
+    <div className="row deal">
+      <button className="round toggle no" data-glass="1" aria-label="Pass" onClick={() => { decide(false); navigator.vibrate?.(6) }}><span ref={no}><Back /></span></button>
+      <div className="rail" data-glass="1" role="img" aria-label={`${at + 1} of ${deck!.length}, ${deck!.slice(0, at).filter(id => saved.includes(id)).length} kept`}>
+        {deck!.map((id, i) => <i key={id} data-peg={i} data-now={i === at}>{i < at && saved.includes(id) && <img src={still(pieceById.get(id)!.model)} alt="" crossOrigin="anonymous" draggable={false} />}</i>)}
+      </div>
+      <button className="round toggle yes" data-glass="1" aria-label="Keep" onClick={() => { decide(true); navigator.vibrate?.([10, 50, 14]) }}><span ref={yes}><Hanger /></span></button>
+    </div>
+  </>
 }
 
 const tabs: { to: Screen; label: string }[] = [{ to: 'index', label: 'Names' }, { to: 'feed', label: 'People' }, { to: 'saved', label: 'Saved' }]
@@ -240,7 +263,7 @@ function Total() {
     raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf)
   }, [sum])
   // the big name on the page shrinks into this heading
-  const title = useRef<HTMLElement>(null), go = useStore(s => s.go)
+  const title = useRef<HTMLElement>(null), deal = useStore(s => s.deal)
   useLayoutEffect(() => {
     const el = title.current!; if (screen === 'saved' || calm.matches) return
     const from = Math.min(innerWidth - 48, innerHeight * (innerWidth < 700 ? .906 : 1)) / el.offsetWidth
@@ -250,7 +273,7 @@ function Total() {
     <header className="head">
       <b ref={title} data-saved={screen === 'saved'} aria-hidden="true">{look ? 'Look' : screen === 'saved' ? 'Saved' : people[at].name}</b>
       <p className="total">{list.length ? money(n) : 'Nothing yet'}</p>
-      {!list.length && !look && <button className="empty" aria-label="Find something to save" onClick={() => go('feed')}><Hanger /></button>}
+      {!list.length && !look && <button className="empty" aria-label="Find something to save" onClick={deal}><Hanger /></button>}
     </header>
   )
 }

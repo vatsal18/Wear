@@ -4,10 +4,11 @@ import { useStore } from './store'
 type S = ReturnType<typeof useStore.getState>
 
 /** How many steps back lead to the first page. */
-const depth = (s: S) => Number(s.screen !== 'feed') + Number(s.closet) + Number(s.look) + Number(!!s.piece)
+const depth = (s: S) => Number(s.screen !== 'feed') + Number(s.closet) + Number(s.look) + Number(!!s.deck || !!s.piece)
 
 /** The address of what is on screen: #riva, #riva/wardrobe, #riva/biker, #look=riva/biker,dax/black-jeans */
 export const address = (s: S) => {
+  if (s.deck) return '#try'
   if (s.piece) return '#' + s.piece
   if (s.look) return '#look=' + s.fit.join()
   if (s.screen !== 'feed') return '#' + (s.screen === 'index' ? 'names' : 'saved')
@@ -17,11 +18,12 @@ const url = (s: S) => location.pathname + location.search + address(s)
 
 function visit(hash: string) {
   const h = decodeURIComponent(hash.slice(1)), at = people.findIndex(p => p.id === h.split('/')[0])
-  const base = { at: Math.max(0, at), screen: 'feed', closet: false, look: false, piece: null, pump: 0 } as const
+  const base = { at: Math.max(0, at), screen: 'feed', closet: false, look: false, deck: null, piece: null, pump: 0 } as const
   if (h.startsWith('look=')) {
     const fit = [...new Set(h.slice(5).split(','))].filter(id => pieceById.has(id)).slice(0, 8)
     useStore.setState(fit.length ? { ...base, screen: 'saved', look: true, fit } : base)
-  } else if (h === 'names') useStore.setState({ ...base, screen: 'index' })
+  } else if (h === 'try') { useStore.setState(base); useStore.getState().deal() }
+  else if (h === 'names') useStore.setState({ ...base, screen: 'index' })
   else if (h === 'saved') useStore.setState({ ...base, screen: 'saved' })
   else useStore.setState({ ...base, closet: at >= 0 && h.endsWith('/wardrobe'), piece: pieceById.has(h) ? h : null })
 }
@@ -42,6 +44,8 @@ export function route() {
   }
   const open = () => { quiet = true; visit(location.hash); quiet = false }
   open()
+  // someone new, and not sent here to see something
+  if (!location.hash && !get().met) get().deal()
   if (history.state?.d === depth(get())) now = depth(get())
   else { put(0); sync() }
   useStore.subscribe(sync)

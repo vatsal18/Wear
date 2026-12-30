@@ -77,6 +77,26 @@ footer { position: absolute; inset: auto 0 0; padding: 0 var(--edge) calc(env(sa
 .buy::before { content: ''; position: absolute; left: 6px; top: 6px; bottom: 6px; width: calc(var(--puck) + (100% - var(--bar)) * var(--p)); border-radius: 32px; background: var(--ink); transition: width .55s cubic-bezier(.3, 1.35, .5, 1); }
 [data-held=true].buy::before { transition: none; }
 
+/* a deal: the button the piece leans towards fills with ink as it comes */
+.deal { --k: 0; }
+.ask { position: fixed; inset: calc(env(safe-area-inset-top) + 8px) var(--edge) auto; height: 48px; display: flex; align-items: center; justify-content: space-between; font-size: 17px; }
+.ask button { pointer-events: auto; height: 48px; min-width: 48px; text-align: right; }
+.ask button:active { opacity: .5; }
+.toggle:is(.no, .yes)::before { scale: max(0, var(--k)); transition: scale .25s; }
+.toggle.no::before { scale: max(0, var(--k) * -1); }
+.toggle:is(.no, .yes) { --lit: calc(max(0, var(--k)) * 1); color: color-mix(in srgb, var(--ground) clamp(0%, (var(--lit) - .4) * 500%, 100%), var(--ink)); }
+.toggle.no { --lit: calc(max(0, var(--k) * -1)); }
+.toggle:is(.no, .yes):active { color: var(--ground); }
+.toggle:is(.no, .yes):active::before { scale: 1; }
+.rail { flex: 0 1 200px; min-width: 0; height: var(--bar); border-radius: 32px; padding: 0 12px; display: flex; align-items: center; }
+.rail i { flex: 1; min-width: 0; height: 40px; display: grid; place-items: center; }
+.rail i::before { content: ''; grid-area: 1/1; width: 4px; height: 12px; border-radius: 2px; background: #a6a6a6; transition: height .45s cubic-bezier(.3, 1.8, .5, 1), background .3s; }
+.rail i[data-now=true]::before { height: 26px; background: var(--ink); }
+.rail i:has(img) { flex-grow: 2.2; }
+.rail i:has(img)::before { opacity: 0; }
+.rail img { grid-area: 1/1; width: min(100%, 32px); height: 36px; object-fit: contain; animation: land .5s .38s cubic-bezier(.3, 1.8, .5, 1) backwards; }
+@keyframes land { from { transform: translateY(-6px) scale(0); } }
+
 /* an empty hanger, still moving: someone just took something off it */
 .empty { position: absolute; left: 50%; top: calc(50dvh - 130px); translate: -50% 0; width: 180px; height: 180px; display: grid; place-items: center; pointer-events: auto; }
 .empty svg { width: 150px; height: 150px; transform-origin: 50% 22%; animation: sway 3.4s ease-in-out infinite alternate; transition: scale .4s cubic-bezier(.3, 2, .5, 1); }

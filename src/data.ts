@@ -69,6 +69,9 @@ export const pieceById = new Map(allPieces.map(p => [p.id, p]))
 /** One of each at a time: a hat and headphones share the head. */
 export const slot = (p: Piece) => { const k = models[p.model].kind; return k === 'phones' ? 'hat' : k }
 
+/** The photograph of a garment. */
+export const still = (m: Model) => `${import.meta.env.BASE_URL}stills/${m}.webp?v=${__MODELS__}`
+
 export const money = (n: number) => '₹' + n.toLocaleString('en-IN')
 
 export const shopUrl = (p: Piece) =>
