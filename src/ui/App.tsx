@@ -1,12 +1,16 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { money, people, pieceById } from '../data'
 import { Stage } from '../stage/stage'
-import { Hello } from './Hello'
+import { Hello, Pic } from './Hello'
 import { Splash } from './Splash'
 import { share } from '../route'
-import { useStore, type Screen } from '../store'
+import { sameLook, useStore, type Screen } from '../store'
+import { like, ownerOf } from '../taste'
 import { Buy } from './Buy'
-import { Back, Closet, Fit, Follow, Form, Hanger, Lens, Names, Send, Shuffle } from './icons'
+import { Me } from './Me'
+import { picture } from './picture'
+import { Wall } from './Wall'
+import { Back, Closet, Fit, Follow, Form, Hanger, Lens, Names, Rail, Send, Shades, Shuffle } from './icons'
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 /** The mark answers a toggle: it swings when something goes on, shrugs when it comes off. */
@@ -50,38 +54,50 @@ export function App() {
       <Splash key={`s${run}`} done={s.ready || !!s.hello} loaded={s.hello ? 1 : loaded} failed={failed && !s.hello} />
 
       {s.ready && <>
-        <h1 className="sr" aria-live="polite">{piece ? piece.name : s.hello === 'game' || s.hello === 'find' ? 'This or that?' : s.hello.endsWith('for') ? 'Clothes for' : s.hello === 'who' ? 'Who?' : s.hello ? 'You' : s.look ? 'Look' : s.screen === 'saved' ? 'Saved' : person.name}</h1>
+        <h1 className="sr" aria-live="polite">{piece ? piece.name : s.hello === 'game' || s.hello === 'find' ? 'This or that?' : s.hello.endsWith('for') ? 'Clothes for' : s.hello.endsWith('who') ? 'Who?' : s.hello ? 'You' : s.look ? 'Look' : s.screen === 'saved' ? 'Saved' : s.screen === 'wall' ? 'Clothes' : s.screen === 'me' ? 'Profile' : person.name}</h1>
         {figure && <div className="sr">{person.pieces.filter(p => p.worn).map(p => <button key={p.id} onClick={() => s.open(p.id)}>{p.name}</button>)}</div>}
         {s.screen === 'index' && <Index />}
+        {!s.hello && !piece && s.screen === 'wall' && <Wall />}
+        {!s.hello && !piece && s.screen === 'me' && <Me />}
         {s.look && !piece && <div className="sr">{s.fit.map(id => <button key={id} onClick={() => s.open(id)}>{pieceById.get(id)!.name}</button>)}</div>}
         {(s.closet || s.screen === 'saved') && !piece && <><Total key={s.screen + s.look} />{!s.look && <Grid />}</>}
 
         {!s.hello && <footer>
+          {piece && !s.look && <Like id={piece.id} />}
           {piece ? (
             <div className="row">
               <button className="round" data-glass="1" aria-label="Close" onClick={s.back}><Back /></button>
               <Buy piece={piece} />
-              <Toggle label="Save" on={s.saved.includes(piece.id)} flip={() => s.save(piece.id)}><Hanger on={s.saved.includes(piece.id)} /></Toggle>
+              {s.own.includes(piece.id)
+                ? <Toggle key="own" label="Yours" on flip={() => s.got(piece.id)}><Follow on /></Toggle>
+                : <Toggle key="save" label="Save" on={s.saved.includes(piece.id)} flip={() => s.save(piece.id)}><Hanger on={s.saved.includes(piece.id)} /></Toggle>}
             </div>
           ) : s.look ? (
             <div className="row">
               <button className="round" data-glass="1" aria-label="Close look" onClick={s.back}><Back /></button>
+              <Keep />
               <SendLook />
               <Mix />
             </div>
+          ) : s.closet ? (
+            <div className="row">
+              <button className="round" data-glass="1" aria-label="Close wardrobe" onClick={s.back}><Back /></button>
+              <button className="send" data-glass="1" onClick={() => s.openLook(person.pieces.filter(p => p.worn).map(p => p.id), `${person.name}'s look`, person.pieces.map(p => p.id))}><span><Form />Wear it</span></button>
+              <SendPage name={person.name} />
+            </div>
           ) : (
             <div className="row">
-              {s.closet && <SendPage name={person.name} />}
-              {s.screen === 'feed' && !s.closet && (
+              {s.screen === 'feed' && (
                 <Toggle key={person.id} label={`Follow ${person.name}`} on={s.following.includes(person.id)} flip={() => s.follow(person.id)}><Follow on={s.following.includes(person.id)} /></Toggle>
               )}
-              {s.screen === 'saved' && <button className="round mine" data-glass="1" aria-label="You" onClick={() => s.turn('me')}><b data-long={s.fits?.top === 'XXL'}>{s.fits?.top ?? '?'}</b></button>}
+              {s.screen === 'index' && <button className="round" data-glass="1" aria-label="All clothes" onClick={() => s.go('wall')}><Rail /></button>}
+              {s.screen === 'wall' && <button className="round" data-glass="1" aria-label="Close clothes" onClick={s.back}><Back /></button>}
               <Dock />
-              {s.screen === 'saved' && s.saved.length > 1 && <button className="round" data-glass="1" aria-label="Wear together" onClick={s.openLook}><Form /></button>}
+              {s.screen === 'saved' && s.saved.length + s.own.length > 1 && <button className="round" data-glass="1" aria-label="Wear together" onClick={() => s.openLook()}><Form /></button>}
               {s.screen === 'index' && people.length - s.following.length > 1 && <button className="round mine" data-glass="1" aria-label="Find someone new" onClick={() => s.turn('find')}><b>or</b></button>}
-              {s.screen === 'feed' && (s.closet
-                ? <button className="round" data-glass="1" aria-label="Close wardrobe" onClick={s.back}><Back /></button>
-                : <button className="round" data-glass="1" aria-label={`${person.name}'s wardrobe`} onClick={s.openCloset}><Closet /></button>)}
+              {s.screen === 'feed' && (
+                <button className="round" data-glass="1" aria-label={`${person.name}'s wardrobe`} onClick={s.openCloset}><Closet /></button>
+              )}
             </div>
           )}
         </footer>}
@@ -100,18 +116,34 @@ function Toggle({ label, on, flip, children }: { label: string; on: boolean; fli
 }
 
 /** Sends this page to someone; a tick when it is on its way. */
-function useSend(title: string) {
+function useSend(title: string, by = '', image?: () => Promise<File | null>) {
   const [done, setDone] = useState<'sent' | 'copied' | null>(null)
   useEffect(() => { if (!done) return; const t = setTimeout(() => setDone(null), 1600); return () => clearTimeout(t) }, [done])
-  return { done, send: () => { navigator.vibrate?.(8); share(title).then(setDone) } }
+  return { done, send: () => { navigator.vibrate?.(8); share(title, by, image).then(setDone) } }
 }
 function SendPage({ name }: { name: string }) {
   const { done, send } = useSend(`${name} on Wear`)
   return <button className="round" data-glass="1" aria-label="Share" onClick={send}>{done ? <Follow on /> : <Send />}</button>
 }
 function SendLook() {
-  const { done, send } = useSend('A look on Wear')
-  return <button className="send" data-glass="1" onClick={send}><span>{done ? <Follow on /> : <Send />}{done === 'copied' ? 'Copied' : done ? 'Sent' : 'Share'}</span></button>
+  const { title, by } = useTitle(), fit = useStore(s => s.fit), { done, send } = useSend('A look on Wear', by, () => picture(fit, title))
+  return <button className="round" data-glass="1" aria-label={done === 'copied' ? 'Copied' : done ? 'Sent' : 'Share'} onClick={send}>{done ? <Follow on /> : <Send />}</button>
+}
+/** Whose look this is: someone's it was named after, or their own. */
+function useTitle() {
+  const { tag, fit, saved, own, name } = useStore(), theirs = !tag && !!name && fit.every(id => saved.includes(id) || own.includes(id)), from = tag.match(/^(.+)'s look$/)?.[1]
+  return { title: tag || (theirs ? `${name}'s look` : 'Look'), by: from ?? (theirs ? name : '') }
+}
+function Keep() {
+  const { fit, looks, keep } = useStore(), on = looks.some(l => sameLook(l, fit)), mark = useRef<HTMLSpanElement>(null)
+  return <button className="send keep" data-glass="1" aria-pressed={on} onClick={() => { keep(); kick(mark.current, !on); navigator.vibrate?.(on ? 6 : [10, 50, 14]) }}><span><i ref={mark}><Hanger on={on} /></i>{on ? 'Kept' : 'Keep'}</span></button>
+}
+/** The closest things to this one that someone else has. */
+function Like({ id }: { id: string }) {
+  const swap = useStore(s => s.swap)
+  return <div className="like" role="group" aria-label="Like this">{like(pieceById.get(id)!).map(p => (
+    <button key={p.id} aria-label={`${p.name}, ${ownerOf(p.id).name}`} onClick={() => { navigator.vibrate?.(8); swap(p.id) }}><Pic up piece={p} w={64} h={58} /></button>
+  ))}</div>
 }
 /** Deals another look from what is saved. */
 function Mix() {
@@ -124,12 +156,12 @@ function Mix() {
   )
 }
 
-const tabs: { to: Screen; label: string }[] = [{ to: 'index', label: 'Names' }, { to: 'feed', label: 'People' }, { to: 'saved', label: 'Saved' }]
+const tabs: { to: Screen; label: string }[] = [{ to: 'index', label: 'Names' }, { to: 'feed', label: 'People' }, { to: 'saved', label: 'Saved' }, { to: 'me', label: 'You' }]
 
 /** The ink drop runs to the open tab, its leading edge first. */
 function Dock() {
   const { screen, go, saved } = useStore()
-  const at = tabs.findIndex(t => t.to === screen), was = useRef(at), way = useRef('right')
+  const at = tabs.findIndex(t => t.to === (screen === 'wall' ? 'index' : screen)), was = useRef(at), way = useRef('right')
   if (was.current !== at) { way.current = at > was.current ? 'right' : 'left'; was.current = at }
   const rack = useRef<HTMLSpanElement>(null), n = useRef(saved.length)
   useEffect(() => { if (n.current !== saved.length) { kick(rack.current, saved.length > n.current); n.current = saved.length } }, [saved.length])
@@ -137,8 +169,8 @@ function Dock() {
     <nav className="dock" data-glass="1">
       <i className="drop" data-way={way.current} style={{ '--at': at } as CSSProperties} />
       {tabs.map(({ to, label }) => (
-        <button key={to} aria-label={to === 'saved' && saved.length ? `${label}, ${saved.length}` : label} aria-current={to === screen ? 'page' : undefined} onClick={() => go(to)}>
-          {to === 'index' ? <Names /> : to === 'feed' ? <Fit /> : <span ref={rack}><Hanger on={saved.length > 0} /></span>}
+        <button key={to} aria-label={to === 'saved' && saved.length ? `${label}, ${saved.length}` : label} aria-current={tabs[at].to === to ? 'page' : undefined} onClick={() => go(to)}>
+          {to === 'index' ? <Names /> : to === 'feed' ? <Fit /> : to === 'me' ? <Shades /> : <span ref={rack}><Hanger on={saved.length > 0} /></span>}
         </button>
       ))}
     </nav>
@@ -224,6 +256,15 @@ function Pin({ id, name, on, price, from }: { id: string; name: string; on: bool
   )
 }
 
+/** The same mark on a page that scrolls by itself: a price, and whether it is saved or theirs. */
+export function Mark({ id, name, on, own, children }: { id: string; name: string; on: boolean; own: boolean; children: ReactNode }) {
+  const { save, got } = useStore(), mark = useRef<HTMLSpanElement>(null)
+  return (
+    <button className="mark" aria-label={own ? `Yours, ${name}` : `Save ${name}`} aria-pressed={on || own}
+      onClick={() => { own ? got(id) : save(id); kick(mark.current, !on && !own); navigator.vibrate?.(on ? 6 : [10, 50, 14]) }}><span ref={mark}>{own ? <Follow on /> : <Hanger on={on} />}</span>{children}</button>
+  )
+}
+
 /** A sum that runs to where it is going. */
 function useCount(sum: number, ms: number) {
   const [n, setN] = useState(sum), from = useRef(0)
@@ -240,12 +281,12 @@ function useCount(sum: number, ms: number) {
 
 /** Whose clothes these are, and what they come to: a whole wardrobe, or what is saved. */
 function Total() {
-  const { screen, at, saved, look, fit, name } = useStore()
+  const { screen, at, saved, look, fit } = useStore(), { title: called } = useTitle()
   const list = screen === 'saved' ? (look ? fit : saved).map(id => pieceById.get(id)!) : people[at].pieces
   const sum = list.reduce((n, p) => n + p.price, 0)
   const n = useCount(sum, 900)
   // their own, unless someone sent it
-  const heading = look ? (name && fit.every(id => saved.includes(id)) ? `${name}'s look` : 'Look') : screen === 'saved' ? 'Saved' : people[at].name
+  const heading = look ? called : screen === 'saved' ? 'Saved' : people[at].name
   // the big name on the page shrinks into this heading
   const title = useRef<HTMLElement>(null), go = useStore(s => s.go)
   useLayoutEffect(() => {

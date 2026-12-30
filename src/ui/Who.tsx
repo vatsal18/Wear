@@ -7,7 +7,7 @@ import { Back, Follow } from './icons'
 
 /** Who do you already love? Pick any number; with nobody in mind, or nobody found, the game finds someone. */
 export function Who() {
-  const { following, sex, choose, turn, leave } = useStore()
+  const { following, sex, choose, turn, leave, hello } = useStore(), me = hello === 'mewho'
   const [mine, setMine] = useState(following), [q, setQ] = useState('')
   const { w, h } = useScreen(), list = useRef<HTMLDivElement>(null), going = useRef(false)
   const k = q.trim().toLowerCase(), order = useRef(arrangeHome([], sex || 'both').order).current
@@ -16,7 +16,7 @@ export function Who() {
 
   const go = () => {
     if (going.current) return
-    if (!mine.length) return turn('game')
+    if (!mine.length && !me) return turn('game')
     going.current = true; navigator.vibrate?.([12, 40, 18])
     if (calm.matches) return choose(mine)
     // the ones not picked drop out, the ones picked go up to their pages
@@ -37,7 +37,7 @@ export function Who() {
         {!found.length && <p>Not here yet</p>}
       </div>
       <div className="ends">
-        <button className="ok" aria-label={mine.length ? 'Done' : undefined} data-wide={!mine.length} onClick={go}>{mine.length ? <Follow on /> : 'Surprise me'}</button>
+        <button className="ok" aria-label={mine.length || me ? 'Done' : undefined} data-wide={!mine.length && !me} onClick={go}>{mine.length || me ? <Follow on /> : 'Surprise me'}</button>
         <button className="no" aria-label="Close" onClick={leave}><Back /></button>
       </div>
     </section>

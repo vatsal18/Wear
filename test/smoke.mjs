@@ -46,7 +46,7 @@ await step('wardrobe opens, the piece at the front opens', async () => {
   // the rack mark under a piece saves it, shows it, and a second tap takes it off
   const mark = p.locator('[data-pin]').first(), b = await mark.boundingBox(), at = [b.x + b.width / 2, b.y + b.height / 2]
   await p.mouse.click(...at); assert.equal(await mark.getAttribute('aria-pressed'), 'true')
-  assert.equal(await p.getByRole('button', { name: 'Saved, 2' }).count(), 1)
+  assert.equal(await p.evaluate(() => JSON.parse(localStorage['wear.v2']).saved.length), 2)
   await p.mouse.click(...at); assert.equal(await mark.getAttribute('aria-pressed'), 'false')
   await p.mouse.click(150, 400); await title('Check overcoat')
   await tap('Close'); await tap('Close wardrobe')

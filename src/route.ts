@@ -4,27 +4,28 @@ import { useStore } from './store'
 type S = ReturnType<typeof useStore.getState>
 
 /** How many steps back lead to the first page. */
-const STEP = { '': 0, for: 1, you: 2, who: 3, game: 4, me: 1, mefor: 2, find: 1 }
-const depth = (s: S) => Number(s.screen !== 'feed') + Number(s.closet) + Number(s.look) + Number(!!s.piece) + STEP[s.hello]
+const STEP = { '': 0, for: 1, you: 2, who: 3, game: 4, me: 1, mefor: 2, mewho: 1, find: 1 }
+const depth = (s: S) => (s.screen === 'feed' ? 0 : s.screen === 'wall' ? 2 : 1) + Number(s.closet) + Number(s.look) + Number(!!s.piece) + STEP[s.hello]
 
 /** The address of what is on screen: #riva, #riva/wardrobe, #riva/suede-biker, #look=riva/suede-biker,dax/dark-jeans */
 export const address = (s: S) => {
-  if (s.hello) return s.hello.startsWith('me') ? '#you' : s.hello === 'find' ? '#find' : '#wear'
+  if (s.hello) return s.hello === 'mewho' ? '#you/people' : s.hello.startsWith('me') ? '#you/sizes' : s.hello === 'find' ? '#find' : '#wear'
   if (s.piece) return '#' + s.piece
   if (s.look) return '#look=' + s.fit.join()
-  if (s.screen !== 'feed') return '#' + (s.screen === 'index' ? 'names' : 'saved')
+  if (s.screen !== 'feed') return '#' + { index: 'names', saved: 'saved', wall: 'clothes', me: 'you' }[s.screen]
   return s.closet ? `#${people[s.at].id}/wardrobe` : s.at !== s.order[0] ? '#' + people[s.at].id : ''
 }
 const url = (s: S) => location.pathname + location.search + address(s)
 
 function visit(hash: string) {
   const h = decodeURIComponent(hash.slice(1)), at = people.findIndex(p => p.id === h.split('/')[0])
-  const base = { at: at < 0 ? useStore.getState().order[0] : at, screen: 'feed', closet: false, look: false, hello: '', piece: null, pump: 0 } as const
+  const base = { at: at < 0 ? useStore.getState().order[0] : at, screen: 'feed', closet: false, look: false, from: null, among: null, tag: '', pool: [] as string[], hello: '', piece: null, pump: 0 } as const
   if (h.startsWith('look=')) {
-    const fit = [...new Set(h.slice(5).split(','))].filter(id => pieceById.has(id)).slice(0, 8)
-    useStore.setState(fit.length ? { ...base, screen: 'saved', look: true, fit } : base)
+    const [ids, by] = h.slice(5).split('&by='), fit = [...new Set(ids.split(','))].filter(id => pieceById.has(id)).slice(0, 8)
+    useStore.setState(fit.length ? { ...base, screen: 'saved', look: true, fit, tag: by?.trim() ? `${by.trim().slice(0, 14)}'s look` : '' } : base)
   } else if (h === 'wear') { useStore.setState(base); useStore.getState().greet() }
-  else if (h === 'you') useStore.setState({ ...base, screen: 'saved', hello: 'me' })
+  else if (h === 'you' || h.startsWith('you/')) useStore.setState({ ...base, screen: 'me', hello: h === 'you/sizes' ? 'me' : h === 'you/people' ? 'mewho' : '' })
+  else if (h === 'clothes') useStore.setState({ ...base, screen: 'wall' })
   else if (h === 'find') useStore.setState({ ...base, hello: 'find' })
   else if (h === 'names') useStore.setState({ ...base, screen: 'index' })
   else if (h === 'saved') useStore.setState({ ...base, screen: 'saved' })
@@ -61,10 +62,12 @@ export function route() {
 }
 
 /** Hands the address of this page to the phone's share sheet, or copies it. */
-export async function share(title: string): Promise<'sent' | 'copied' | null> {
-  const link = location.origin + location.pathname + address(useStore.getState())
+export async function share(title: string, by = '', picture?: () => Promise<File | null>): Promise<'sent' | 'copied' | null> {
+  const link = location.origin + location.pathname + address(useStore.getState()) + (by && '&by=' + encodeURIComponent(by))
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-    try { await navigator.share({ title, url: link }); return 'sent' } catch (e) { if ((e as Error).name === 'AbortError') return null }
+    // the picture has to be ready while the tap still counts
+    const file = await Promise.race([picture?.().catch(() => null), new Promise<null>(no => setTimeout(no, 2500, null))]), all = file && { title, text: link, files: [file] }
+    try { await navigator.share(all && navigator.canShare?.(all) ? all : { title, url: link }); return 'sent' } catch (e) { if ((e as Error).name === 'AbortError') return null }
   }
   try { await navigator.clipboard.writeText(link); return 'copied' } catch { return null }
 }

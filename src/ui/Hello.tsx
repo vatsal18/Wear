@@ -38,7 +38,7 @@ export function Hello() {
   const hello = useStore(s => s.hello), [run, setRun] = useState(0), [leaving, setLeaving] = useState(false)
   const game = hello === 'game' || hello === 'find'
   useEffect(() => { if (game) { setRun(n => n + 1); setLeaving(false) } }, [game])
-  if (hello === 'who') return <Who />
+  if (hello === 'who' || hello === 'mewho') return <Who />
   // one page for both questions, so going back loses nothing
   if (hello && !game) return <You key={hello.startsWith('me') ? 'me' : 'you'} />
   if (!game && !leaving) return null

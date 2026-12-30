@@ -1,4 +1,5 @@
 import meta from './photos.json'
+import cut from './swatches.json'
 
 /** Sample catalogue. People and prices are fictional; swap this file for an API response. */
 export type Model = keyof typeof meta
@@ -73,6 +74,8 @@ export const slot = (p: Piece) => { const k = photos[p.model].kind; return k ===
 
 /** The photograph of a garment: sharp, or small enough to always be there. */
 export const photo = (m: Model, small = false) => `${import.meta.env.BASE_URL}photos/${small ? 's/' : ''}${m}.webp?v=${__PHOTOS__}`
+/** A square of its cloth, edge to edge. Only tops and bottoms dark enough to be read have one. */
+export const cloth = (m: Model) => (cut as string[]).includes(m) ? `${import.meta.env.BASE_URL}photos/c/${m}.webp?v=${__PHOTOS__}` : ''
 
 export const money = (n: number) => '₹' + n.toLocaleString('en-IN')
 

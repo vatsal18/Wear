@@ -2,7 +2,7 @@
 
 Follow people for their wardrobes. Take an outfit apart, open a piece, buy it.
 
-![The name, whose clothes, who, this or that, an outfit](docs/screens.png)
+![Your label, every garment by colour, one piece, a look of your own, a wardrobe](docs/screens.png)
 
 There are no photos of anyone: each person is their clothes, laid out the way a stylist would. The clothes are photographs of real garments. They sway, crease under a finger and come apart in the air between people.
 
@@ -46,3 +46,13 @@ Follows, saves, the name and the sizes live in the browser's local storage. Ther
 Photographs: CC BY 4.0, listed in [CREDITS.md](CREDITS.md). Keep the credits if you ship them. They are stand-ins: real products need their own photographs.
 
 Type: [Basteleur](https://velvetyne.fr/fonts/basteleur/) by Keussel, SIL OFL 1.1 (`src/fonts/OFL.txt`).
+
+## Pages
+
+- **People** (`#riva`): one outfit each. The wardrobe behind it can be worn whole, then mixed with your own things.
+- **Names** (`#names`) and **Clothes** (`#clothes`): everyone, and every garment by colour. Search takes words like "black boots"; the threads at the side run through the colours.
+- **Saved** (`#saved`): what you want. After the shop it asks once whether you got it, and moves the piece to yours.
+- **You** (`#you`): your name cut from your clothes, whose taste you are made of, sizes, a look for today, the looks you kept, what you own, who you follow. All of it stays on the device.
+- **Look** (`#look=a,b&by=Zara`): keep it, shuffle it, or send it as a picture with a link.
+
+`pipeline/colours.py` and `pipeline/swatches.py` read the colours and cut the cloth from the photographs. `test/pages.mjs you|wall|looks|shop` covers these pages.

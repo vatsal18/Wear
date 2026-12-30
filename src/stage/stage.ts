@@ -5,10 +5,12 @@ import { people, pieceById, slot } from '../data'
 const GAP = .62
 const where = (i: number) => { const s = useStore.getState(), n = s.order.indexOf(i); return n + (s.mine && n >= s.mine ? GAP : 0) }
 const last = () => where(useStore.getState().order.at(-1)!)
-import { useStore } from '../store'
+import { mixable, racked, useStore } from '../store'
 import { arrange, clamp, ease, Item, lerp, Prints, Spring, type Spot } from './item'
 import { MAX, passMaterial } from './glass'
 
+/** What the strip of similar pieces takes above the dock. */
+const LIKE = 78
 /** Clear space at the sides of the screen, css px. Matches --edge. */
 const EDGE = 24
 /** A press longer than this is not a tap, ms. */
@@ -154,15 +156,15 @@ export class Stage {
 
   /** Sharp prints for what this page and its neighbours show; small ones for the rest. */
   private supply() {
-    const s = useStore.getState(), key = [s.at, s.screen, s.closet, !!s.piece, s.saved.length, s.look, s.look && s.fit, s.hello].join()
+    const s = useStore.getState(), key = [s.at, s.screen, s.closet, racked(s) ? s.piece : !!s.piece, s.saved.length, s.look, s.look && s.pool, s.look && s.fit, s.hello].join()
     if (key === this.stocked) return
     this.stocked = key
-    for (const id of new Set([...s.saved, ...s.look ? s.fit : [], ...s.look && s.piece ? [s.piece] : []])) if (!this.rack.items.some(i => i.def.id === id)) { const it = new Item(pieceById.get(id)!, this.prints); it.thumb(); this.rack.add(it) }
+    for (const id of new Set([...s.saved, ...s.look ? mixable(s) : [], ...racked(s) && s.piece ? [s.piece] : []])) if (!this.rack.items.some(i => i.def.id === id)) { const it = new Item(pieceById.get(id)!, this.prints); it.thumb(); this.rack.add(it) }
     const need: Item[] = []
-    const near = s.closet || s.screen === 'saved' ? [s.at] : [s.at, s.order[s.order.indexOf(s.at) + 1], s.order[s.order.indexOf(s.at) - 1]]
+    const near = s.closet || racked(s) ? [s.at] : [s.at, s.order[s.order.indexOf(s.at) + 1], s.order[s.order.indexOf(s.at) - 1]]
     // the first page brings its own pictures, and they come first
     if (!s.hello) for (const i of near) for (const it of this.actors[i]?.items ?? []) if (it.def.worn || (i === s.at && (s.closet || s.piece))) need.push(it)
-    if (s.screen === 'saved') need.push(...this.rack.items.filter(i => s.saved.includes(i.def.id) || i.def.id === s.piece || (s.look && s.fit.includes(i.def.id))))
+    if (racked(s)) need.push(...this.rack.items.filter(i => (s.screen === 'saved' && s.saved.includes(i.def.id)) || i.def.id === s.piece || (s.look && s.fit.includes(i.def.id))))
     const ids = new Set(need.map(i => i.def.model))
     for (const it of [...this.actors.flatMap(a => a.items), ...this.rack.items]) if (!ids.has(it.def.model)) it.unload()
     this.prints.keep(ids)
@@ -249,7 +251,10 @@ export class Stage {
     return got
   }
 
-  private active() { const s = useStore.getState(); return s.screen === 'saved' ? this.rack : this.actors[s.at] }
+  private active() { const s = useStore.getState(); return racked(s) ? this.rack : this.actors[s.at] }
+  /** A piece that is opened from the page around the stage is taken over from right where it lay. */
+  private taken: { id: string; x: number; y: number; h: number } | null = null
+  take(id: string, e: Element) { const r = e.getBoundingClientRect(); this.taken = { id, x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height } }
 
   private bind() {
     const on = <K extends keyof WindowEventMap>(t: EventTarget, k: K, f: (e: WindowEventMap[K]) => void, o?: AddEventListenerOptions) => {
@@ -380,7 +385,7 @@ export class Stage {
       else if (this.wheeling() && e.key.startsWith('Arrow')) { e.preventDefault(); this.front += e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1 }
       else if (e.key === 'ArrowLeft') this.tug.v -= 700
       else if (e.key === 'ArrowRight') this.tug.v += 700
-      else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && (s.piece || s.screen !== 'saved')) { e.preventDefault(); this.step(e.key === 'ArrowDown' ? 1 : -1) }
+      else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && (s.piece || !racked(s))) { e.preventDefault(); this.step(e.key === 'ArrowDown' ? 1 : -1) }
     })
     this.off.push(useStore.subscribe((s, p) => {
       if (this.stocked) this.supply()
@@ -404,6 +409,8 @@ export class Stage {
         const it = p.piece && s.piece ? this.active().items.find(i => i.def.id === s.piece) : null
         if (it) { it.x.set(this.vw / 2); it.y.set(this.vh * (.5 + this.dir * .8)) }
       }
+      const took = s.piece && !p.piece && this.taken?.id === s.piece && this.rack.items.find(i => i.def.id === s.piece), T = this.taken!
+      if (took) { took.x.set(T.x); took.y.set(T.y); took.s.set(T.h / (took.h * (1 + 2 * took.meta.padY))); took.r.set(0) }
       if (s.closet !== p.closet && !s.piece) {
         // the name itself moves between the page and the heading, so it swaps in one frame
         const n = this.names[s.at]; if (n) n.material.opacity = s.closet || s.screen !== 'feed' ? 0 : 1
@@ -440,7 +447,7 @@ export class Stage {
   /** What else is saved for the same part of the body as this piece of a look. */
   private others(it: Item) {
     const s = useStore.getState(); if (!s.look || s.piece) return []
-    const all = [...new Set([...s.saved, ...s.fit])].filter(id => slot(pieceById.get(id)!) === slot(it.def)), at = all.indexOf(it.def.id)
+    const all = mixable(s).filter(id => slot(pieceById.get(id)!) === slot(it.def)), at = all.indexOf(it.def.id)
     return [...all.slice(at + 1), ...all.slice(0, at)]
   }
 
@@ -484,7 +491,7 @@ export class Stage {
     const raw = (t - this.last) / 1000; this.last = t
     const dt = Math.min(raw, .05), now = t / 1000
     this.pace(raw)
-    const s = useStore.getState(), saved = s.screen === 'saved'
+    const s = useStore.getState(), saved = racked(s)
     const mode: 'figure' | 'closet' | 'piece' = s.piece ? 'piece' : this.listing() ? 'closet' : 'figure'
     this.met += dt
 
@@ -579,7 +586,8 @@ export class Stage {
           if (c?.out === it) { x += c.x; r += c.x * .0007; z = 7 }
           if (it.s.x < .002 && !rack) { it.x.set(x); it.y.set(y) }
         } else {
-          const c = rack ? this.swap : null
+          const c = rack ? this.swap : null, T = this.taken
+          if (rack && T?.id === it.def.id) { x = T.x; y = T.y }
           if (c?.out === it) { if (Math.abs(it.x.x - this.vw / 2) < this.vw * 1.05) { x = this.vw / 2 + c.dir * this.vw * 1.3; k = Math.max(it.s.x, .1) } else this.swap = null }
         }
       } else if (mode === 'closet' && !rack) {
@@ -599,7 +607,7 @@ export class Stage {
           this.pins.set(it.def.id, [x, top + tall + 26])
         }
       } else if (it.def.id === s.piece) {
-        const T = this.title?.mesh, top = this.top + (T ? T.scale.x * T.userData.ratio * (this.wide ? .6 : 1) - 10 : 90), room = this.foot - 26 - top
+        const T = this.title?.mesh, top = this.top + (T ? T.scale.x * T.userData.ratio * (this.wide ? .6 : 1) - 10 : 90), room = this.foot - (s.look ? 26 : 26 + LIKE) - top
         k = Math.min(Math.min(this.inner, 620) * (it.soft ? 1 : .86) / it.w, room / it.h, 1.7); z = 20
         if (pull) it.y.x += pull
         x = this.vw / 2 + this.tug.x; y = top + room / 2 + this.lift; r = swing + this.tug.x * .0014

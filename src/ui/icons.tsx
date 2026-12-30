@@ -18,6 +18,10 @@ export const Hanger = ({ on = false }: { on?: boolean }) => (
     <path className="hang-c" d="m14 10.8-4.6 1.600L2.9 17l2.8 4 3.3-1.900V25.400h10V19.100l3.3 1.9 2.8-4-6.5-4.600Z" fill="currentColor" strokeWidth="1.8" />
   </g></Mark>
 )
+/** A pair of shades: the one behind them. */
+export const Shades = () => <Mark><path d="M4.600 11.200h7.200v3.400a3.600 3.600 0 0 1-7.200 0ZM16.200 11.200h7.200v3.400a3.600 3.600 0 0 1-7.200 0Z" fill="currentColor" strokeWidth="3" /><path d="M11 11h6" strokeWidth="3" /></Mark>
+/** Clothes on a rail, all lengths. */
+export const Rail = () => <Mark><path d="M4.500 6h19" strokeWidth="3" /><path d="M7.200 9.500v7M14 9.500v12.500M20.800 9.500v9" strokeWidth="4.400" /></Mark>
 /** Two doors, ajar. */
 export const Closet = () => <Mark><path d="M5.2 6.200v15.600l5.6-2.300V8.500ZM22.8 6.200v15.600l-5.6-2.300V8.500Z" fill="currentColor" strokeWidth="2.8" /></Mark>
 /** A dress form on its stand. */

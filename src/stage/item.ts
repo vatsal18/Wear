@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { photo as src, photos, type Model, type Piece } from '../data'
+import { photo as src, photos, type Meta, type Model, type Piece } from '../data'
 
 export const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp
 export const ease = (t: number) => t * t * (3 - 2 * t)
@@ -162,12 +162,12 @@ export class Item {
 
 export interface Spot { x: number; y: number; s: number; r: number; z: number }
 /** Lays an outfit out the way a stylist would: top at the upper left, what goes under it to the lower right, small things in the gaps. */
-export function arrange(on: Item[], W: number, H: number): Map<Item, Spot> {
+export function arrange<T extends { w: number; h: number; meta: Meta }>(on: T[], W: number, H: number): Map<T, Spot> {
   const of = (...k: string[]) => on.find(i => k.includes(i.meta.kind))
-  const T = of('top'), B = of('bottom'), S = of('shoe'), h = of('hat', 'phones'), g = of('glasses'), b = of('bag'), out = new Map<Item, Spot>()
+  const T = of('top'), B = of('bottom'), S = of('shoe'), h = of('hat', 'phones'), g = of('glasses'), b = of('bag'), out = new Map<T, Spot>()
   const long = !!T && T.h > 690, both = T && B
   const fit = Math.min(T ? W * (long ? .78 : both ? .84 : .94) / T.w : 9, T ? H * (long ? .88 : both ? .56 : .74) / T.h : 9, B ? W * (T ? .62 : .9) / B.w : 9, B ? H * (T ? .8 : .88) / B.h : 9, .9)
-  const at = (i: Item | undefined, x: number, y: number, s: number, r: number, z: number) => { if (i) out.set(i, { x: clamp(x, i.w * s / 2, W - i.w * s / 2), y, s, r, z }) }
+  const at = (i: T | undefined, x: number, y: number, s: number, r: number, z: number) => { if (i) out.set(i, { x: clamp(x, i.w * s / 2, W - i.w * s / 2), y, s, r, z }) }
   const small = Math.min(fit * 1.08, W * .4 / 300)
   if (T) at(T, both || long ? T.w * fit / 2 : W / 2, T.h * fit / 2, fit, long ? 0 : -.02, 2)
   // slim trousers beside a wide jacket are drawn a little larger, or they look like a child's

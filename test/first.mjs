@@ -79,9 +79,9 @@ const first = async () => {
   })
   await step('sizes can be changed later, and back keeps them as they were', async () => {
     const fits = () => p.evaluate(() => JSON.parse(localStorage['wear.v2']).fits)
-    await p.getByRole('button', { name: /^Saved/ }).click(); await t.title('Saved'); await t.tap('You'); await t.title('You'); await t.wait(400); assert.equal(await t.hash(), '#you')
-    await p.getByRole('slider', { name: 'Waist' }).focus(); await p.keyboard.press('End'); await p.goBack(); await t.title('Saved'); assert.deepEqual(await fits(), { top: 'L', bottom: '28', shoe: '6' })
-    await t.wait(600); await t.tap('You'); await p.getByRole('slider', { name: 'Waist' }).focus(); await p.keyboard.press('End'); await t.tap('Done'); await t.title('Saved'); assert.equal((await fits()).bottom, '36'); assert.equal((await t.kept()).length, 5)
+    await p.getByRole('button', { name: /^Saved/ }).click(); await t.title('Saved'); await t.tap('You'); await t.title('Profile'); await t.wait(400); assert.equal(await t.hash(), '#you'); await t.tap('Sizes'); await t.title('You')
+    await p.getByRole('slider', { name: 'Waist' }).focus(); await p.keyboard.press('End'); await p.goBack(); await t.title('Profile'); assert.deepEqual(await fits(), { top: 'L', bottom: '28', shoe: '6' })
+    await t.wait(600); await t.tap('Sizes'); await p.getByRole('slider', { name: 'Waist' }).focus(); await p.keyboard.press('End'); await t.tap('Done'); await t.title('Profile'); assert.equal((await fits()).bottom, '36'); assert.equal((await t.kept()).length, 5)
   })
   await step('once only', async () => { await t.open('?again'); await t.title('Juno'); assert.equal(await p.locator('.hello').count(), 0) })
   await p.context().close()
