@@ -92,8 +92,9 @@ export function App() {
               )}
               {s.screen === 'index' && <button className="round" data-glass="1" aria-label="All clothes" onClick={() => s.go('wall')}><Rail /></button>}
               {s.screen === 'wall' && <button className="round" data-glass="1" aria-label="Close clothes" onClick={s.back}><Back /></button>}
+              {s.screen === 'me' && <button className="round mine" data-glass="1" aria-label="Sizes" onClick={() => s.turn('me')}><b data-long={s.fits?.top === 'XXL'}>{s.fits?.top ?? '?'}</b></button>}
               <Dock />
-              {s.screen === 'saved' && s.saved.length + s.own.length > 1 && <button className="round" data-glass="1" aria-label="Wear together" onClick={() => s.openLook()}><Form /></button>}
+              {(s.screen === 'saved' || s.screen === 'me') && s.saved.length + s.own.length > 1 && <button className="round" data-glass="1" aria-label="Wear together" onClick={() => s.openLook()}><Form /></button>}
               {s.screen === 'index' && people.length - s.following.length > 1 && <button className="round mine" data-glass="1" aria-label="Find someone new" onClick={() => s.turn('find')}><b>or</b></button>}
               {s.screen === 'feed' && (
                 <button className="round" data-glass="1" aria-label={`${person.name}'s wardrobe`} onClick={s.openCloset}><Closet /></button>

@@ -233,40 +233,46 @@ footer { position: absolute; inset: auto 0 0; padding: 0 var(--edge) calc(env(sa
 .threads > div { height: 100%; width: 20px; margin-left: auto; display: flex; flex-direction: column; gap: 1.5px; }
 .threads i { flex: 1; min-height: 0; border-radius: 3px; transform-origin: 100% 50%; transition: scale .3s cubic-bezier(.3, 1.6, .5, 1); }
 
-/* the label: a name cut from their own clothes, what it is made of, what size */
-.me .scroll > div { width: min(100%, 860px); margin: 0 auto; }
-.self { display: block; margin: 0 auto; font: 400 1em/1.16 Basteleur, serif; white-space: pre; } .self:active { scale: .97; }
-.self b { display: inline-block; font-weight: 400; } .self b[data-cut=true] { padding: .06em .05em; margin: 0 -.05em; color: transparent; background: var(--cloth) 50% / cover #000; -webkit-background-clip: text; background-clip: text; }
-@media (prefers-reduced-motion: no-preference) { .self b[data-cut=true] { animation: sew .5s calc(var(--i) * 45ms) cubic-bezier(.3, 1.9, .5, 1); } }
-@keyframes sew { from { transform: scale(1.1, .8); } }
-.made { list-style: none; padding: 0; margin-top: 16px; text-align: center; }
-.made button { min-height: 44px; font: 400 1em/1.1 Basteleur, serif; } .made button:active { scale: .96; } .made span { opacity: .56; margin-right: .1em; }
-.fits { display: flex; gap: 26px; justify-content: center; margin: 6px auto 0; min-height: 48px; align-items: center; font-size: 18px; } .fits b { font-weight: 600; font-variant-numeric: tabular-nums; } .fits:active { scale: .95; }
-.me h2 { display: flex; align-items: baseline; justify-content: space-between; margin: 38px 0 14px; font: 400 38px/1.1 Basteleur, serif; } .me h2 small { font: 600 17px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
-.strip { display: flex; gap: 26px; margin: 0 calc(-1 * var(--edge)); padding: 4px var(--edge); overflow: auto hidden; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding: var(--edge); overscroll-behavior-x: contain; }
-.strip::-webkit-scrollbar { display: none; }
-.strip > button { flex: none; scroll-snap-align: start; display: grid; justify-items: center; gap: 12px; } .strip > button:active { scale: .96; }
-.strip > button > span:last-child:not(.box) { display: flex; gap: 10px; align-items: baseline; font-variant-numeric: tabular-nums; } .strip b { font: 400 21px/1.2 Basteleur, serif; }
-.box { display: grid; place-items: center; } .plus svg { width: 46px; height: 46px; }
-.outfit { position: relative; display: block; } .outfit .pic { position: absolute; transition: translate .5s cubic-bezier(.3, 1.6, .5, 1); }
-.strip > button:active .outfit .pic { translate: 0 calc((var(--z) - 3) * -3px); }
-.over { display: block; margin: 54px auto 0; height: 48px; padding: 0 12px; font-size: 16px; opacity: .6; } .over[data-sure=true] { opacity: 1; }
+/* their own closet, doors open */
+.me { position: absolute; inset: 0; padding-top: calc(env(safe-area-inset-top) + var(--edge)); overflow: hidden; }
+.self { display: block; margin: 0 auto; font: 400 1em/1 Basteleur, serif; white-space: pre; transition: scale .4s cubic-bezier(.3, 1.8, .5, 1); } .self:active { scale: .97; }
+.self, .views { position: relative; z-index: 2; } .views { width: fit-content; margin: 0 auto; height: 48px; display: flex; justify-content: center; gap: min(22px, 5vw); }
+.views button { height: 48px; font: 400 min(25px, 5.8vw)/1 Basteleur, serif; opacity: .56; transition: opacity .25s; } .views button[aria-pressed=true] { opacity: 1; }
+.rail-room { position: relative; }
+.pole { position: absolute; left: 0; right: 0; top: 9px; height: 7px; background: var(--ink); }
+.flick { position: relative; overflow: auto hidden; scrollbar-width: none; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; cursor: grab; touch-action: pan-x; }
+.flick::-webkit-scrollbar { display: none; } .flick:active { cursor: grabbing; }
+.hold { position: sticky; left: 0; height: 100%; overflow: hidden; z-index: 1; }
+.stops { position: absolute; left: 0; top: 0; height: 100%; } .stops i { position: absolute; top: 0; bottom: 0; scroll-snap-align: center; }
+.on[data-row] { position: absolute; left: 0; will-change: transform; }
+.on[data-row] > button { position: relative; display: grid; justify-items: center; cursor: inherit; }
+.on[data-row] .pic { transition: translate .4s cubic-bezier(.3, 1.8, .5, 1); } .rail-room .on > button:active .pic { translate: 0 5px; }
+.hook { position: absolute; top: 0; margin-left: 0; overflow: visible; }
+.worn b, .lot b { font: 400 23px/28px Basteleur, serif; } .worn > :last-child { opacity: calc(1 - var(--off, 0)); font-size: 19px; line-height: 28px; font-variant-numeric: tabular-nums; } .worn > b:last-child { font-size: 23px; }
+.worn { gap: 12px; }
+.bare { position: absolute; inset: 0; width: 100%; display: grid; justify-items: center; align-content: start; gap: min(9vh, 70px); }
+.bare svg:first-child { overflow: visible; transform-origin: 50% 12px; animation: sway 3.4s ease-in-out infinite alternate; } .bare svg:last-child { width: 58px; height: 58px; } .bare:active svg:last-child { scale: .84; }
+.ours .scroll { padding-top: calc(var(--from) + 14px); }
+.lot { display: grid; justify-content: center; gap: 30px 22px; margin: 0 auto; } .lot button { display: grid; justify-items: center; gap: 10px; } .lot button:active { scale: .96; }
+.box { display: grid; place-items: center; } .plus svg { width: 58px; height: 58px; }
+.outfit { position: relative; display: block; } .outfit .pic { position: absolute; }
+/* above the sliders, whose thumbs reach past their rows */
+.you :is(.again, .ends) { position: relative; z-index: 1; }
+.again { flex: none; height: 44px; margin: 0 auto; padding: 0 12px; opacity: .6; } .again[data-sure=true] { opacity: 1; }
 
 /* close to this one */
 .like { display: flex; justify-content: center; gap: 22px; height: 64px; margin-bottom: 14px; } .like button { width: 68px; height: 64px; display: grid; place-items: center; pointer-events: auto; transition: scale .4s cubic-bezier(.3, 2, .5, 1); } .like button:active { scale: .86; }
 .ask { padding: 0; } .ask .price { padding: 0 38px 0 calc(var(--puck) + 8px); opacity: 1; white-space: nowrap; font: 400 clamp(15px, 4.6vw, 20px)/1 Basteleur, serif; } .ask::before { display: none; } .ask .puck { left: 6px; cursor: pointer; }
 .nope { position: absolute; right: 0; top: 50%; translate: 0 -50%; width: 44px; height: 44px; display: grid; place-items: center; }
-.strip.who { gap: 22px; }
 /* ink means on here too */
 .keep span { isolation: isolate; position: relative; background: none; color: var(--ink); transition: color .22s, scale .4s cubic-bezier(.3, 2, .5, 1); }
 .keep span::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 32px; background: var(--ink); clip-path: inset(0 50% round 32px); transition: clip-path .45s cubic-bezier(.3, 1.1, .5, 1); }
 .keep[aria-pressed=true] span { color: var(--ground); } .keep[aria-pressed=true] span::before { clip-path: inset(0 0 round 32px); }
 .keep i { display: block; transform-origin: 50% 22%; }
 
-@media (max-width: 359px) { .keep i { display: none; } .nope { width: 34px; } .nope svg { width: 19px; } .ask .price { font-size: 14px; padding: 0 30px 0 calc(var(--puck) + 6px); } }
+@media (max-width: 359px) { .ends .whose { font-size: 18px; } .keep i { display: none; } .nope { width: 34px; } .nope svg { width: 19px; } .ask .price { font-size: 14px; padding: 0 30px 0 calc(var(--puck) + 6px); } }
 @media (min-width: 900px) {
   .names { padding-left: 6vw; } .index .find { left: 6vw; top: 32px; }
   .wall { --side: max(var(--edge), (100% - 1100px) / 2); } .wall .find { left: var(--side); } .kinds { padding: 0 var(--side); mask: none; }
-  .strip { mask: linear-gradient(90deg, #0000, #000 24px, #000 calc(100% - 60px), #0000); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: .01s !important; } }

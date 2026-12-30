@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { fitsFor, photos, pieceById, type Sex, sizes, type Fits } from '../data'
 import { useStore } from '../store'
 import { For, SEXES } from './For'
@@ -13,14 +13,16 @@ const TRY: { of: keyof Fits; on: Record<Sex, string>; label: string; tall: numbe
 
 /** Who are you: a name in the letters everyone here gets, and a real garment to slide along the sizes until it fits. */
 export function You() {
-  const { name: was, fits: had, sex: asked, tell, hello, turn, back, leave } = useStore(), me = hello.startsWith('me')
+  const { name: was, fits: had, sex: asked, tell, hello, turn, back, leave, reset } = useStore(), me = hello.startsWith('me')
   const [name, setName] = useState(was), [sex, setSex] = useState<Sex | ''>(asked), on = sex || 'both'
   // sizes nobody touched are only a guess, and a guess follows the clothes
   const [mine, setMine] = useState<Partial<Fits>>(had ?? {}), fits = fitsFor(on, mine)
+  const [sure, setSure] = useState(false)
+  useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 3200); return () => clearTimeout(t) }, [sure])
   const { w, h } = useScreen(), page = useRef<HTMLElement>(null), going = useRef(false)
   const size = Math.min((w - 52) / Math.max(3.6, wide(name || 'Name') + .1), h * .13, 120), line = Math.min(w * .3, h * .15, 144)
   // three rows share what is left; on a wide screen they stay in reach of one hand
-  const W = Math.min(w - 48, 560), room = h - 24 - line - 104 - 3 * 52
+  const W = Math.min(w - 48, 560), room = h - 24 - line - 104 - 3 * 52 - (me ? 44 : 0)
 
   const go = (keep: boolean) => {
     if (going.current) return
@@ -52,6 +54,7 @@ export function You() {
           </div>
         )
       })}
+      {me && <button className="again" data-sure={sure} onClick={() => sure ? reset() : setSure(true)}>{sure ? 'Erase everything?' : 'Start over'}</button>}
       <div className="ends">
         <button className="whose" aria-label={`Clothes for ${on}`} onClick={() => me ? turn('mefor') : back()}>{SEXES.find(s => s.sex === on)!.name}</button>
         <button className="ok" aria-label="Done" onClick={() => go(true)}><Follow on /></button>

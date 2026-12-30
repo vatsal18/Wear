@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react'
 
 // garments keep their names, so their addresses carry a version: a cached app never meets files it cannot read
 const hash = createHash('sha1')
-for (const d of ['public/photos/', 'public/photos/s/', 'public/photos/c/']) for (const f of readdirSync(d).filter(f => f.endsWith('.webp')).sort()) hash.update(readFileSync(d + f))
+for (const d of ['public/photos/', 'public/photos/s/']) for (const f of readdirSync(d).filter(f => f.endsWith('.webp')).sort()) hash.update(readFileSync(d + f))
 const v = hash.digest('hex').slice(0, 8)
 
 export default defineConfig({

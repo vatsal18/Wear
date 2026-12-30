@@ -41,16 +41,6 @@ export function clash(ids: string[]) {
   return n
 }
 
-/** What someone's taste is made of, like the label in a garment. Adds up to 100. */
-export function blend(own: string[], saved: string[], following: string[]): { at: number; part: number }[] {
-  const n = people.map(p => p.pieces.reduce((s, x) => s + (own.includes(x.id) ? 3 : saved.includes(x.id) ? 2 : 0), 0) + (following.includes(p.id) ? 1 : 0))
-  const top = n.map((v, at) => ({ at, v })).filter(x => x.v).sort((a, b) => b.v - a.v || a.at - b.at).slice(0, 4), all = top.reduce((s, x) => s + x.v, 0)
-  const out = top.map(x => ({ at: x.at, part: Math.floor(x.v / all * 100), left: x.v / all * 100 % 1 }))
-  let rest = 100 - out.reduce((s, x) => s + x.part, 0)
-  for (const x of [...out].sort((a, b) => b.left - a.left)) if (rest-- > 0) x.part++
-  return out.map(({ at, part }) => ({ at, part }))
-}
-
 const day = () => { const d = new Date(); return d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate() }
 /** One look a day: what someone they follow has on, with their own things in it where those get along. */
 export function today(mine: string[], order: number[], followed: number, n = day()): string[] {
