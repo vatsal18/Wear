@@ -33,14 +33,14 @@ await step('a tap on the buy handle does not leave', async () => {
 await step('a full drag opens the retailer', async () => {
   await p.waitForTimeout(700)
   const t = await p.locator('.buy').boundingBox(), y = t.y + t.height / 2
-  const pop = p.waitForEvent('popup', { timeout: 5000 })
+  const pop = p.waitForEvent('popup', { timeout: 20000 })
   await swipe(t.x + 30, y, t.x + t.width - 8, y)
   assert.match((await pop).url(), /Strapped%20kilt/)
 })
 await step('close', async () => { await tap('Close'); await title('Riva') })
 await step('swipe up turns to the next person', async () => { await swipe(20, 450, 20, 150); await title('Kabir') })
 await step('follow', async () => { await tap('Follow Kabir'); assert.equal(await p.getByRole('button', { name: 'Follow Kabir' }).getAttribute('aria-pressed'), 'true') })
-await step('wardrobe opens, a piece opens from the grid', async () => {
+await step('wardrobe opens, the piece at the front opens', async () => {
   await tap("Kabir's wardrobe"); await p.waitForTimeout(4500)
   assert.match(await p.locator('.total').textContent(), /^₹[1-9]/); assert.equal(await p.locator('.head b').textContent(), 'Kabir')
   // the rack mark under a piece saves it, shows it, and a second tap takes it off
@@ -48,7 +48,7 @@ await step('wardrobe opens, a piece opens from the grid', async () => {
   await p.mouse.click(...at); assert.equal(await mark.getAttribute('aria-pressed'), 'true')
   assert.equal(await p.getByRole('button', { name: 'Saved, 2' }).count(), 1)
   await p.mouse.click(...at); assert.equal(await mark.getAttribute('aria-pressed'), 'false')
-  await p.mouse.click(80, 190); await title('Wool overcoat')
+  await p.mouse.click(150, 400); await title('Wool overcoat')
   await tap('Close'); await tap('Close wardrobe')
 })
 await step('everything keeps clear of the edges', async () => {

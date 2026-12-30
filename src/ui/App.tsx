@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { allPieces, money, people, pieceById, still } from '../data'
+import { allPieces, money, people, pieceById } from '../data'
 import { Stage } from '../stage/stage'
 import { share } from '../route'
 import { useStore, type Screen } from '../store'
 import { Buy } from './Buy'
-import { Back, Closet, Deal, Fit, Follow, Form, Hanger, Lens, Names, Send, Shuffle } from './icons'
+import { Back, Closet, Fit, Follow, Form, Hanger, Lens, Names, Send, Shuffle, Swirl } from './icons'
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 /** The mark answers a toggle: it swings when something goes on, shrugs when it comes off. */
@@ -52,14 +52,15 @@ export function App() {
       )}
 
       {s.ready && <>
-        <h1 className="sr" aria-live="polite">{piece ? piece.name : s.look ? 'Look' : s.screen === 'saved' ? 'Saved' : person.name}</h1>
+        <h1 className="sr" aria-live="polite">{piece ? piece.name : s.storm ? 'Wear what?' : s.look ? 'Look' : s.screen === 'saved' ? 'Saved' : person.name}</h1>
         {figure && <div className="sr">{person.pieces.filter(p => p.worn).map(p => <button key={p.id} onClick={() => s.open(p.id)}>{p.name}</button>)}</div>}
         {s.screen === 'index' && <Index />}
-        {s.look && !piece && <div className="sr">{s.fit.map(id => <button key={id} onClick={() => s.open(id)}>{pieceById.get(id)!.name}</button>)}</div>}
-        {(s.closet || s.screen === 'saved') && !piece && <><Total key={s.screen + s.look} />{!s.look && <Grid />}</>}
+        {s.storm && <div className="sr">{allPieces.map(p => <button key={p.id} aria-pressed={s.fit.includes(p.id)} onClick={() => s.toss(p.id)}>{p.name}</button>)}</div>}
+        {s.look && !s.storm && !piece && <div className="sr">{s.fit.map(id => <button key={id} onClick={() => s.open(id)}>{pieceById.get(id)!.name}</button>)}</div>}
+        {(s.closet || s.screen === 'saved') && !piece && !s.storm && <><Total key={s.screen + s.look} />{!s.look && <Grid />}</>}
 
         <footer>
-          {s.deck ? <Hand /> : piece ? (
+          {s.storm ? <Storm /> : piece ? (
             <div className="row">
               <button className="round" data-glass="1" aria-label="Close" onClick={s.back}><Back /></button>
               <Buy piece={piece} />
@@ -77,7 +78,7 @@ export function App() {
               {s.screen === 'feed' && !s.closet && (
                 <Toggle key={person.id} label={`Follow ${person.name}`} on={s.following.includes(person.id)} flip={() => s.follow(person.id)}><Follow on={s.following.includes(person.id)} /></Toggle>
               )}
-              {s.screen === 'saved' && s.saved.length > 0 && s.saved.length < allPieces.length && <button className="round" data-glass="1" aria-label="Deal more" onClick={s.deal}><Deal /></button>}
+              {s.screen === 'saved' && s.saved.length > 0 && s.saved.length < allPieces.length && <button className="round" data-glass="1" aria-label="Dress up" onClick={s.dressUp}><Swirl /></button>}
               <Dock />
               {s.screen === 'saved' && s.saved.length > 1 && <button className="round" data-glass="1" aria-label="Wear together" onClick={s.openLook}><Form /></button>}
               {s.screen === 'feed' && (s.closet
@@ -125,26 +126,20 @@ function Mix() {
   )
 }
 
-/** Pieces come one at a time: on to the rail, or away. The buttons and a sideways flick do the same. */
-function Hand() {
-  const { deck, piece, saved, met, decide, back } = useStore(), at = deck!.indexOf(piece!)
-  const no = useRef<HTMLSpanElement>(null), yes = useRef<HTMLSpanElement>(null)
-  // a flick kicks the same mark as a tap
-  const was = useRef(at)
-  useEffect(() => {
-    if (was.current === at) return
-    const kept = saved.includes(deck![at - 1]); was.current = at; kick(kept ? yes.current : no.current, kept)
-  }, [at])
-  return <>
-    <div className="ask"><p>Would you wear it?</p><button onClick={back}>{met ? 'Done' : 'Skip'}</button></div>
-    <div className="row deal">
-      <button className="round toggle no" data-glass="1" aria-label="Pass" onClick={() => { decide(false); navigator.vibrate?.(6) }}><span ref={no}><Back /></span></button>
-      <div className="rail" data-glass="1" role="img" aria-label={`${at + 1} of ${deck!.length}, ${deck!.slice(0, at).filter(id => saved.includes(id)).length} kept`}>
-        {deck!.map((id, i) => <i key={id} data-peg={i} data-now={i === at}>{i < at && saved.includes(id) && <img src={still(pieceById.get(id)!.model)} alt="" crossOrigin="anonymous" draggable={false} />}</i>)}
-      </div>
-      <button className="round toggle yes" data-glass="1" aria-label="Keep" onClick={() => { decide(true); navigator.vibrate?.([10, 50, 14]) }}><span ref={yes}><Hanger /></span></button>
+/** In the storm: spin it for a whole outfit, or walk out in what is on. */
+function Storm() {
+  const { fit, gust, settle } = useStore(), mark = useRef<HTMLSpanElement>(null), on = fit.length > 0
+  const n = useCount(fit.reduce((n, id) => n + pieceById.get(id)!.price, 0), 500)
+  return (
+    <div className="row">
+      <button className="round" data-glass="1" aria-label="Spin" onClick={() => {
+        gust(); navigator.vibrate?.([8, 30, 8, 30, 8, 30, 20])
+        if (!calm.matches) mark.current!.animate([{ transform: 'none' }, { transform: 'rotate(720deg)' }], { duration: 1100, easing: 'cubic-bezier(.15, .7, .2, 1)' })
+      }}><span ref={mark} style={{ transformOrigin: '50% 50%' }}><Swirl /></span></button>
+      <button className="send walk" data-glass="1" data-on={on} aria-label={on ? `Wear this, ${money(n)}` : 'Skip'} onClick={() => { settle(); navigator.vibrate?.(on ? [12, 40, 18] : 6) }}>
+        <span>{on ? <>{money(n)}<Follow on /></> : 'Skip'}</span></button>
     </div>
-  </>
+  )
 }
 
 const tabs: { to: Screen; label: string }[] = [{ to: 'index', label: 'Names' }, { to: 'feed', label: 'People' }, { to: 'saved', label: 'Saved' }]
@@ -247,23 +242,28 @@ function Pin({ id, name, on, price, from }: { id: string; name: string; on: bool
   )
 }
 
+/** A sum that runs to where it is going. */
+function useCount(sum: number, ms: number) {
+  const [n, setN] = useState(sum), from = useRef(0)
+  useEffect(() => {
+    const a = from.current, t0 = performance.now(); let raf = 0
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - t0) / ms), v = Math.round(a + (sum - a) * (1 - (1 - k) ** 4))
+      from.current = v; setN(v); if (k < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf)
+  }, [sum])
+  return n
+}
+
 /** Whose clothes these are, and what they come to: a whole wardrobe, or what is saved. */
 function Total() {
   const { screen, at, saved, look, fit } = useStore()
   const list = screen === 'saved' ? (look ? fit : saved).map(id => pieceById.get(id)!) : people[at].pieces
   const sum = list.reduce((n, p) => n + p.price, 0)
-  const [n, setN] = useState(sum)
-  const from = useRef(0)
-  useEffect(() => {
-    const a = from.current, t0 = performance.now(); let raf = 0
-    const tick = (t: number) => {
-      const k = Math.min(1, (t - t0) / 900), v = Math.round(a + (sum - a) * (1 - (1 - k) ** 4))
-      from.current = v; setN(v); if (k < 1) raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf)
-  }, [sum])
+  const n = useCount(sum, 900)
   // the big name on the page shrinks into this heading
-  const title = useRef<HTMLElement>(null), deal = useStore(s => s.deal)
+  const title = useRef<HTMLElement>(null), dressUp = useStore(s => s.dressUp)
   useLayoutEffect(() => {
     const el = title.current!; if (screen === 'saved' || calm.matches) return
     const from = Math.min(innerWidth - 48, innerHeight * (innerWidth < 700 ? .906 : 1)) / el.offsetWidth
@@ -273,7 +273,7 @@ function Total() {
     <header className="head">
       <b ref={title} data-saved={screen === 'saved'} aria-hidden="true">{look ? 'Look' : screen === 'saved' ? 'Saved' : people[at].name}</b>
       <p className="total">{list.length ? money(n) : 'Nothing yet'}</p>
-      {!list.length && !look && <button className="empty" aria-label="Find something to save" onClick={deal}><Hanger /></button>}
+      {!list.length && !look && <button className="empty" aria-label="Find something to save" onClick={dressUp}><Hanger /></button>}
     </header>
   )
 }

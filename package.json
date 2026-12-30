@@ -7,7 +7,7 @@
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
-    "test": "node test/smoke.mjs && node test/deal.mjs"
+    "test": "node test/smoke.mjs && node test/storm.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

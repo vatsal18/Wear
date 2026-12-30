@@ -14,7 +14,9 @@ export function Buy({ piece }: { piece: Piece }) {
   const [held, setHeld] = useState(false)
   const [done, setDone] = useState(false)
 
-  const pump = (n: number) => { setP(n); useStore.setState({ pump: n }) }
+  // where the thumb is now, not where it was last drawn: a quick swipe ends before the next frame
+  const now = useRef(0)
+  const pump = (n: number) => { now.current = n; setP(n); useStore.setState({ pump: n }) }
   /** The handle leans out and back, turning the piece with it: this slides. */
   const lean = () => { if (grab.current) return; pump(.17); setTimeout(() => { if (!grab.current) pump(0) }, 300) }
   useEffect(() => { pump(0); setDone(false) }, [piece.id])
@@ -33,13 +35,13 @@ export function Buy({ piece }: { piece: Piece }) {
     const g = grab.current; if (!g) return
     const n = Math.min(1, Math.max(0, (e.clientX - g.x) / g.span))
     if (n > .02) g.moved = true
-    if (Math.floor(n * 8) > Math.floor(p * 8)) navigator.vibrate?.(5)
+    if (Math.floor(n * 8) > Math.floor(now.current * 8)) navigator.vibrate?.(5)
     pump(n)
   }
-  const up = () => {
+  const up = (e: PointerEvent) => {
     const g = grab.current; if (!g) return
-    grab.current = null; setHeld(false)
-    if (p > .92) {
+    move(e); grab.current = null; setHeld(false)
+    if (now.current > .92) {
       pump(1); navigator.vibrate?.([12, 40, 18])
       pass.current = true; link.current!.click()
       setDone(true)

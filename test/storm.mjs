@@ -1,4 +1,4 @@
-// The first deal, and the gestures that need no button. Same setup as smoke.mjs; the two can run side by side
+// The storm, the carousel, and the gestures that need no button. Same setup as smoke.mjs; the two can run side by side
 import { createRequire } from 'node:module'
 import assert from 'node:assert/strict'
 const { chromium } = createRequire(import.meta.url)('playwright')
@@ -19,44 +19,52 @@ const fresh = async (saved, width = 300) => {
 }
 const step = async (name, f) => { await f(); console.log('ok', name) }
 
+const air = p => p.evaluate(() => JSON.parse(localStorage['wear.v2'] ?? '{}').fit ?? [])
 const first = async () => {
   const t = await fresh(), { p } = t
-  await t.open(); await t.title('Leather biker'); await t.wait(4000)
-  await step('someone new is dealt pieces; a short pull lets go, up and down does nothing', async () => {
+  await t.open(); await t.title('Wear what?'); await t.wait(5000)
+  await step('someone new stands in the storm; everything keeps clear of the edges', async () => {
     for (const w of [300, 340, 390]) {
       await p.setViewportSize({ width: w, height: 640 })
-      const bad = await p.evaluate(() => [...document.querySelectorAll('.ask > *, .row > *')].map(e => e.getBoundingClientRect()).filter(r => r.left < 23.5 || r.right > innerWidth - 23.5).length)
+      const bad = await p.evaluate(() => [...document.querySelectorAll('.row > *')].map(e => e.getBoundingClientRect()).filter(r => r.left < 23.5 || r.right > innerWidth - 23.5 || r.height < 44).length)
       assert.equal(bad, 0, 'width ' + w)
     }
-    await p.setViewportSize({ width: 300, height: 640 })
-    await p.mouse.move(140, 330); await p.mouse.down(); for (const x of [150, 160, 165, 166, 166, 166]) { await p.mouse.move(x, 330); await t.wait(90) } await p.mouse.up()
-    await t.flick(150, 400, 150, 150); await t.wait(400); await t.title('Leather biker'); assert.deepEqual(await t.kept(), [])
+    await p.setViewportSize({ width: 300, height: 640 }); await t.wait(800)
   })
-  await step('a flick right keeps, left passes, buttons and keys do the same', async () => {
-    await t.flick(120, 330, 260, 330); await t.title('Black jeans'); assert.deepEqual(await t.kept(), ['riva/biker'])
-    await t.flick(180, 330, 40, 330); await t.title('Round shades'); assert.equal((await t.kept()).length, 1)
-    await t.tap('Pass'); await t.title('Lug boots'); await t.tap('Keep'); await t.title('Leopard coat')
-    await p.keyboard.press('ArrowLeft'); await t.title('Cargo trousers'); await p.keyboard.press('ArrowRight'); await t.title('Gathered bag')
-    assert.equal(await p.locator('[data-peg] img').count(), 3)
-    assert.ok(await p.locator('[data-peg] img').evaluateAll(l => l.every(i => i.naturalWidth > 0)))
+  await step('pulling the storm puts nothing on, a tap on a garment does', async () => {
+    await t.flick(60, 300, 240, 340); await t.wait(600); assert.deepEqual(await air(p), [])
+    // taps where garments pass, until one is caught
+    for (const [x, y] of [[80, 130], [220, 140], [90, 500], [210, 480], [150, 110], [150, 520]]) { if ((await air(p)).length) break; await p.mouse.click(x, y); await t.wait(500) }
+    assert.equal((await air(p)).length, 1); assert.equal(await p.getByRole('button', { name: /^Wear this/ }).count(), 1)
   })
-  await step('the last card turns what was kept into a look', async () => {
-    await t.tap('Keep'); await t.title('Look')
-    assert.equal(await t.hash(), '#look=riva/biker,juno/cargo,oona/lug-boots,riva/burgundy-bag')
-    await p.goBack(); await t.title('Saved'); await p.goBack(); await t.title('Riva')
+  await step('a spin dresses from head to toe', async () => {
+    await t.tap('Spin'); await t.wait(1200); const f = await air(p); assert.ok(f.length >= 3, f.join())
   })
-  await step('dealt once only', async () => { await t.open(); await t.title('Riva'); assert.equal(await p.locator('.deal').count(), 0) })
+  await step('walking out keeps the look, saved', async () => {
+    const f = await air(p); await p.locator('.walk').click(); await t.title('Look')
+    assert.equal(await t.hash(), '#look=' + f.join()); assert.deepEqual([...await t.kept()].sort(), [...f].sort())
+    await p.goBack(); await t.title('Saved'); await p.goBack(); await t.wait(900); assert.equal((await t.hash()).includes('/'), false)
+  })
+  await step('once only', async () => { await t.open(); assert.equal(await p.locator('.walk').count(), 0) })
   await p.context().close()
 }
 const leave = async () => {
   const t = await fresh()
-  await step('skip and back both leave the deal', async () => {
+  await step('skip and back both leave the storm', async () => {
     await t.open(); await t.tap('Skip'); await t.title('Riva'); await t.wait(900); assert.equal(await t.hash(), '')
-    await t.p.evaluate(() => localStorage.clear()); await t.p.goto('about:blank'); await t.open(); await t.title('Leather biker'); await t.wait(500)
+    await t.p.evaluate(() => localStorage.clear()); await t.p.goto('about:blank'); await t.open(); await t.title('Wear what?'); await t.wait(500)
     await t.p.goBack(); await t.title('Riva'); await t.wait(700); assert.equal(await t.hash(), '')
   })
   await step('a link someone sent opens what they sent', async () => {
-    await t.p.evaluate(() => localStorage.clear()); await t.p.goto('about:blank'); await t.open('#dax'); await t.title('Dax'); assert.equal(await t.p.locator('.deal').count(), 0)
+    await t.p.evaluate(() => localStorage.clear()); await t.p.goto('about:blank'); await t.open('#dax'); await t.title('Dax'); assert.equal(await t.p.locator('.walk').count(), 0)
+  })
+  await step('the wardrobe turns: a flick brings the next piece forward, a tap on a side piece too', async () => {
+    const front = () => t.p.evaluate(() => [...document.querySelectorAll('[data-pin]')].filter(e => e.style.visibility === 'visible').map(e => e.getAttribute('aria-label')).join())
+    await t.p.goto('about:blank'); await t.open('#riva/wardrobe'); await t.wait(6000); assert.equal(await front(), 'Save Leather biker')
+    await t.flick(200, 400, 90, 400); await t.wait(4000); const a = await front(); assert.ok(a && a !== 'Save Leather biker', a)
+    await t.p.mouse.click(265, 300); await t.wait(4000); const c = await front(); assert.ok(c && c !== a, c); await t.title('Riva')
+    await t.p.keyboard.press('ArrowLeft'); await t.wait(3500); assert.equal(await front(), a)
+    await t.p.mouse.click(150, 420); await t.title(a.slice(5))
   })
   await t.p.context().close()
 }
@@ -74,15 +82,13 @@ const later = async () => {
     await t.wait(2500); await t.flick(170, 260, 40, 260); await t.p.waitForFunction(() => location.hash === '#look=riva/biker,dax/black-jeans', null, { timeout: 5000 })
     await t.wait(2500); await t.flick(130, 440, 260, 440); await t.wait(500); assert.equal(await t.hash(), '#look=riva/biker,dax/black-jeans')
   })
-  await step('more are dealt from Saved, never what is saved already', async () => {
-    await t.tap('Close look'); await t.title('Saved'); await t.tap('Deal more'); const names = []
-    for (let i = 0; i < 7; i++) { names.push(await t.p.locator('h1').textContent()); if (i < 6) { await t.tap('Pass'); await t.p.waitForFunction(n => document.querySelector('h1').textContent !== n, names.at(-1)) } }
-    assert.equal(new Set(names).size, 7); for (const n of ['Leather biker', 'Draped hoodie', 'Black jeans']) assert.ok(!names.includes(n))
-    await t.tap('Done'); await t.title('Saved'); assert.equal((await t.kept()).length, 3)
+  await step('dressing up again starts from the look, and back leaves everything as it was', async () => {
+    await t.tap('Close look'); await t.title('Saved'); await t.tap('Dress up'); await t.title('Wear what?'); assert.ok((await air(t.p)).length >= 2)
+    await t.wait(700); await t.p.goBack(); await t.title('Saved'); assert.equal((await t.kept()).length, 3)
   })
   await t.p.context().close()
 }
-// each half in its own process: node test/deal.mjs first, leave or later
+// each half in its own process: node test/storm.mjs first, leave or later
 for (const [k, f] of Object.entries({ first, leave, later })) if (!process.argv[2] || process.argv[2] === k) await f()
  assert.deepEqual(errors, [])
 await b.close()
