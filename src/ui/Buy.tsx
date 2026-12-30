@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
-import { money, shopUrl, type Piece } from '../data'
+import { money, shopUrl, sizeOf, type Piece } from '../data'
 import { useStore } from '../store'
 import { Follow, Out } from './icons'
 
@@ -10,7 +10,7 @@ export function Buy({ piece }: { piece: Piece }) {
   const track = useRef<HTMLDivElement>(null), link = useRef<HTMLAnchorElement>(null)
   const grab = useRef<{ x: number; span: number; moved: boolean } | null>(null)
   const pass = useRef(false)
-  const [p, setP] = useState(0)
+  const [p, setP] = useState(0), size = sizeOf(piece, useStore(s => s.fits))
   const [held, setHeld] = useState(false)
   const [done, setDone] = useState(false)
 
@@ -60,9 +60,9 @@ export function Buy({ piece }: { piece: Piece }) {
 
   return (
     <div className="buy" data-glass="1" ref={track} data-held={held} style={{ '--p': p } as CSSProperties}>
-      <span className="price">{money(piece.price)}</span>
-      <a ref={link} className="puck" href={shopUrl(piece)} target="_blank" rel="noopener noreferrer" draggable={false}
-        aria-label={`Buy ${piece.name}, ${money(piece.price)}`}
+      <span className="price">{money(piece.price)}{size && <small>{size}</small>}</span>
+      <a ref={link} className="puck" href={shopUrl(piece, size)} target="_blank" rel="noopener noreferrer" draggable={false}
+        aria-label={`Buy ${piece.name}, ${money(piece.price)}${size && `, size ${size}`}`}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { grab.current = null; setHeld(false); pump(0) }}
         onClick={click}>{done ? <Follow on /> : <Out />}</a>
     </div>

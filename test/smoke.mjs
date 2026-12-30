@@ -18,7 +18,7 @@ const swipe = async (x0, y0, x1, y1) => {
 }
 const step = async (name, f) => { await f(); console.log('ok', name) }
 
-await open(); await tap('Skip'); await title('Riva')
+await open(); await tap('Not now'); await tap('Skip'); await title('Riva')
 await p.waitForTimeout(3000)
 await step('tap a garment opens it', async () => { await p.mouse.click(110, 190); await title('Suede biker') })
 await step('swipe moves to the next piece', async () => { await swipe(150, 400, 150, 150); await title('Tartan trousers') })

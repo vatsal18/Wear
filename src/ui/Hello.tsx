@@ -3,6 +3,7 @@ import { people, photo, photos, pieceById, type Piece } from '../data'
 import { Stage } from '../stage/stage'
 import { useStore } from '../store'
 import { Back, Hanger } from './icons'
+import { You } from './You'
 
 /** A knockout: three pairs, then the winners meet. Like meets like: tops, shoes, legs, something small, and coats to finish. */
 const RACKS: [person: string, first: string, second: string, last: string][] = [
@@ -15,17 +16,21 @@ const bring = (rack: number, round: number) => pieceById.get(`${RACKS[rack][0]}/
 /** Who meets in a round, given who won the ones before. */
 const meet = (round: number, won: number[]): [number, number] => round < 3 ? [round * 2, round * 2 + 1] : round === 3 ? [won[0], won[1]] : [won[3], won[2]]
 const owner = (rack: number) => people.findIndex(p => p.id === RACKS[rack][0])
-const calm = matchMedia('(prefers-reduced-motion: reduce)')
+export const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const middle = (e: Element) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height } }
 
-function useScreen() {
+export function useScreen() {
   const [s, set] = useState({ w: innerWidth, h: innerHeight })
-  useEffect(() => { const f = () => { if (innerWidth > 1) set({ w: innerWidth, h: innerHeight }) }; addEventListener('resize', f); return () => removeEventListener('resize', f) }, [])
+  // a keyboard over the page is not a smaller page
+  useEffect(() => { const f = () => { if (innerWidth > 1 && document.activeElement?.tagName !== 'INPUT') set({ w: innerWidth, h: innerHeight }) }; addEventListener('resize', f); return () => removeEventListener('resize', f) }, [])
   return s
 }
 
+/** How wide a word is in the big letters, for every px of their size. */
+export const wide = (t: string) => { const g = document.createElement('canvas').getContext('2d')!; g.font = '100px Basteleur, serif'; return g.measureText(t).width / 100 }
+
 /** A garment as large as its place allows; long ones lie down where the place is wide. */
-function Pic({ piece, w, h, lean = 0 }: { piece: Piece; w: number; h: number; lean?: number }) {
+export function Pic({ piece, w, h, lean = 0 }: { piece: Piece; w: number; h: number; lean?: number }) {
   const m = photos[piece.model], lying = m.h > m.w * 1.6 && w > h * .95, r = lying ? (lean < 0 ? -78 : 78) : lean
   const c = Math.abs(Math.cos(r * Math.PI / 180)), s = Math.abs(Math.sin(r * Math.PI / 180))
   const k = Math.min(w / (m.w * c + m.h * s), h / (m.w * s + m.h * c)), W = m.w * k * (1 + 2 * m.pad), H = m.h * k * (1 + 2 * m.padY)
@@ -35,16 +40,16 @@ function Pic({ piece, w, h, lean = 0 }: { piece: Piece; w: number; h: number; le
 }
 
 /**
- * The first page asks one thing five times: this, or that? Whoever's clothes win go on to meet each other,
+ * Who are you, then a game. It asks one thing five times: this, or that? Whoever's clothes win go on to meet each other,
  * so the one left is picked more than anyone, or beat them face to face. They are followed, and what was picked is saved.
  */
 export function Hello() {
   const hello = useStore(s => s.hello), [run, setRun] = useState(0), [leaving, setLeaving] = useState(false)
-  useEffect(() => { if (hello) { setRun(n => n + 1); setLeaving(false) } }, [hello])
+  useEffect(() => { if (hello === 'game') { setRun(n => n + 1); setLeaving(false) } }, [hello])
+  if (hello === 'you' || hello === 'me') return <You key={hello} />
   if (!hello && !leaving) return null
   return <Game key={run} leave={setLeaving} />
 }
-
 
 function Game({ leave }: { leave(on: boolean): void }) {
   const { w, h } = useScreen(), wide = w > h
@@ -133,7 +138,7 @@ const AROUND = [[.26, .17, -7], [.5, .87, 0], [.17, .74, -9], [.83, .74, 8], [.7
 
 /** The names run past and stop at the one whose taste it is; then the page is theirs. */
 function Reveal({ rack, picks, w, h, leave }: { rack: number; picks: Piece[]; w: number; h: number; leave(on: boolean): void }) {
-  const at = owner(rack), name = people[at].name, person = people[at].id, reel = useRef<HTMLSpanElement>(null), box = useRef<HTMLElement>(null)
+  const at = owner(rack), name = people[at].name, me = useStore(s => s.name), so = me ? `${me}'s so` : "You're so", person = people[at].id, reel = useRef<HTMLSpanElement>(null), box = useRef<HTMLElement>(null)
   const [out, setOut] = useState(false), size = Math.min((w - 48) / 3.75, h * .2, 220), line = size * 1.24
   // what is theirs lies at the top
   const mine = picks.filter(p => p.id.startsWith(person + '/')), rest = picks.filter(p => !mine.includes(p)), lie = [mine[0], ...rest.slice(0, 1), ...mine.slice(2), ...rest.slice(1), mine[1]]
@@ -175,7 +180,7 @@ function Reveal({ rack, picks, w, h, leave }: { rack: number; picks: Piece[]; w:
     <section className="hello reveal" data-out={out} ref={box} aria-live="polite">
       {lie.map((p, i) => <span className="around" key={i} style={{ left: `${AROUND[i][0] * 100}%`, top: `${AROUND[i][1] * 100}%` }}><Pic piece={p} w={Math.min(w * (i === 1 ? .34 : i > 1 && i < 4 ? .3 : .42), 330)} h={h * (i === 1 ? .16 : .26)} lean={AROUND[i][2]} /></span>)}
       <div className="so">
-        <b style={{ fontSize: Math.min((w - 48) / 5.2, h * .1, 110) }}>You're so</b>
+        <b style={{ fontSize: Math.min((w - 48) / Math.max(5.2, wide(so)), h * .1, 110) }}>{so}</b>
         <span className="reel" style={{ height: line, fontSize: size, lineHeight: `${line}px` }} aria-label={name}>
           <span ref={reel} style={{ transform: `translateY(${-line * (run.length - 1)}px)` }} aria-hidden="true">{run.map((n, i) => <span key={i} style={{ visibility: out && i < run.length - 1 ? 'hidden' : undefined }}>{n}</span>)}</span>
         </span>

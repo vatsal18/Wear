@@ -23,7 +23,24 @@ const inked = p => p.evaluate(() => [...document.querySelectorAll('.word, .so b,
 const picked = (p, n) => p.waitForFunction(n => document.querySelectorAll('.rail i[data-on=true]').length === n, n, { timeout: 8000 })
 const first = async () => {
   const t = await fresh(), { p } = t
-  await t.open(); await t.title('This or that?'); await t.wait(1500)
+  const clear = () => p.waitForFunction(() => !document.querySelector('.boot'), null, { timeout: 8000 })
+  await step('the name first, whole and inside the edges, then it makes way by itself', async () => {
+    await t.open(); await p.waitForSelector('.boot[data-out=false]')
+    assert.ok(await p.evaluate(() => { const r = document.querySelector('.boot b').getBoundingClientRect(); return r.left >= 20 && innerWidth - r.right >= 20 })); await clear(); await t.title('You')
+  })
+  await step('a name and three sizes, by thumb and by keyboard, clear of the edges', async () => {
+    const at = l => p.getByRole('slider', { name: l }).getAttribute('aria-valuetext')
+    for (const w of [390, 340, 300]) {
+      await p.setViewportSize({ width: w, height: 640 }); await t.wait(700)
+      const b = await p.evaluate(() => [...document.querySelectorAll('.you .pic, .you li span, .you button')].map(e => e.getBoundingClientRect()).map(r => Math.min(r.left, innerWidth - r.right, r.top, innerHeight - r.bottom))); assert.ok(Math.min(...b) >= 12, w + ' ' + Math.min(...b))
+    }
+    await p.getByLabel('Your name').fill('Aanya'); await p.keyboard.press('ArrowLeft'); await p.keyboard.press('Enter')
+    const r = await p.getByRole('slider', { name: 'Top size' }).boundingBox(); await t.flick(r.x + r.width * .42, r.y + r.height / 2, r.x + r.width * .97, r.y + r.height / 2); assert.equal(await at('Top size'), 'XXL')
+    await p.mouse.click(r.x + r.width * .58, r.y + r.height - 20); assert.equal(await at('Top size'), 'L')
+    await p.getByRole('slider', { name: 'Shoe size, UK' }).focus(); await p.keyboard.press('ArrowRight'); assert.equal(await at('Shoe size, UK'), '8')
+    await t.tap('Done')
+  })
+  await t.title('This or that?'); await t.wait(1500)
   await step('someone new is asked this or that, and nothing touches a side', async () => {
     for (const w of [300, 340, 390]) {
       await p.setViewportSize({ width: w, height: 640 }); await t.wait(500)
@@ -40,11 +57,18 @@ const first = async () => {
   })
   await step('the winners meet, and the one left is named, followed and dressed', async () => {
     await t.tap('Aviators'); await picked(p, 4); await t.wait(700); await t.tap('Flame coat')
-    await p.waitForSelector('.reveal'); assert.ok((await inked(p)).every(x => x >= 23.5), JSON.stringify(await inked(p)))
+    await p.waitForSelector('.reveal'); assert.equal(await p.locator('.so b').textContent(), "Aanya's so"); assert.ok((await inked(p)).every(x => x >= 23.5), JSON.stringify(await inked(p)))
     await t.title('Tarini'); await p.waitForFunction(() => !document.querySelector('.hello')); await t.wait(1500); assert.equal(await t.hash(), '#tarini')
     assert.deepEqual(await t.kept(), ['oona/tiger-top', 'dax/hiker-boots', 'tarini/leopard-skirt', 'dax/aviators', 'tarini/red-coat'])
     assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage['wear.v2']).following), ['tarini'])
-    await p.mouse.click(80, 240); await t.title('Flame coat'); await t.tap('Close')
+    await p.mouse.click(80, 240); await t.title('Flame coat')
+    assert.match(await p.locator('.puck').getAttribute('href'), /Flame%20coat%20size%20L$/); assert.match(await p.locator('.price').textContent(), /L$/); await t.tap('Close'); await t.title('Tarini')
+  })
+  await step('sizes can be changed later, and back keeps them as they were', async () => {
+    const fits = () => p.evaluate(() => JSON.parse(localStorage['wear.v2']).fits)
+    await p.getByRole('button', { name: /^Saved/ }).click(); await t.title('Saved'); await t.tap('You'); await t.title('You'); await t.wait(400); assert.equal(await t.hash(), '#you')
+    await p.getByRole('slider', { name: 'Waist' }).focus(); await p.keyboard.press('End'); await p.goBack(); await t.title('Saved'); assert.deepEqual(await fits(), { top: 'L', bottom: '30', shoe: '8' })
+    await t.wait(600); await t.tap('You'); await p.getByRole('slider', { name: 'Waist' }).focus(); await p.keyboard.press('End'); await t.tap('Done'); await t.title('Saved'); assert.equal((await fits()).bottom, '38'); assert.equal((await t.kept()).length, 5)
   })
   await step('once only', async () => { await t.open('?again'); await t.title('Riva'); assert.equal(await p.locator('.hello').count(), 0) })
   await p.context().close()
@@ -52,12 +76,16 @@ const first = async () => {
 const leave = async () => {
   const t = await fresh()
   await step('back leaves the first page', async () => {
-    await t.open(); await t.title('This or that?'); await t.wait(500)
+    await t.open(); await t.title('You'); await t.wait(500)
     await t.p.goBack(); await t.title('Riva'); await t.wait(700); assert.equal(await t.hash(), '')
-    await t.open('#wear'); await t.title('This or that?'); await t.tap('Skip'); await t.title('Riva')
+    await t.open('#wear'); await t.title('You'); await t.tap('Not now'); await t.title('This or that?'); await t.tap('Skip'); await t.title('Riva')
+    assert.equal(await t.p.evaluate(() => JSON.parse(localStorage['wear.v2']).fits), null)
+  })
+  await step('sizes that make no sense are asked again, not shown', async () => {
+    await t.p.evaluate(() => { localStorage['wear.v2'] = JSON.stringify({ met: true, name: 7, fits: { top: '<b>', bottom: 3 } }) }); await t.p.goto('about:blank'); await t.open('#riva/suede-biker'); await t.title('Suede biker'); assert.match(await t.p.locator('.price').textContent(), /[0-9]$/)
   })
   await step('without motion it is the same five picks', async () => {
-    const c = await b.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }), q = await c.newPage(); await q.goto(base); await q.waitForSelector('.duel')
+    const c = await b.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }), q = await c.newPage(); await q.goto(base); await q.getByLabel('Done').click(); await q.waitForSelector('.duel')
     for (let i = 0; i < 5; i++) { await q.locator('.duel button').first().click(); await q.waitForFunction(n => document.querySelector('.reveal') || document.querySelectorAll('.rail i[data-on=true]').length === n, i + 1) }
     await q.waitForFunction(() => document.querySelector('h1').textContent === 'Oona' && !document.querySelector('.hello')); await c.close()
   })
@@ -90,7 +118,7 @@ const later = async () => {
   })
   await t.p.context().close()
 }
-// each half in its own process: node test/storm.mjs first, leave or later
+// each half in its own process: node test/first.mjs first, leave or later
 for (const [k, f] of Object.entries({ first, leave, later })) if (!process.argv[2] || process.argv[2] === k) await f()
  assert.deepEqual(errors, [])
 await b.close()

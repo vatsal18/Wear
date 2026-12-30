@@ -2,11 +2,11 @@
 
 Follow people for their wardrobes. Take an outfit apart, open a piece, buy it.
 
-![This or that, the answer, their outfit, a wardrobe, the names](docs/screens.png)
+![The name, yours, this or that, an outfit, a wardrobe](docs/screens.png)
 
 There are no photos of anyone: each person is their clothes, laid out the way a stylist would. The clothes are photographs of real garments. They sway, crease under a finger and come apart in the air between people.
 
-The first visit asks one thing five times: this, or that? Whoever's clothes win go on to meet each other. The one left is followed, their outfit opens, and the five picks are saved. `#wear` plays it again.
+The first visit shows the name, cut from real cloth, then asks yours and what fits by letting you slide a garment along the sizes. Your size is on every price and goes along in the shop search; change it from Saved. Then it asks one thing five times: this, or that? Whoever's clothes win go on to meet each other. The one left is followed, their outfit opens, and the five picks are saved. `#wear` plays it again.
 
 | Do | Get |
 | --- | --- |
@@ -39,7 +39,7 @@ npm run build && npm run preview   # then: npm test (needs Playwright)
 
 Every garment is kept as a small print that is always in memory, and a sharp one only while it is on screen.
 
-Follows and saves live in the browser's local storage. There is no backend yet.
+Follows, saves, the name and the sizes live in the browser's local storage. There is no backend yet.
 
 Photographs: CC BY 4.0, listed in [CREDITS.md](CREDITS.md). Keep the credits if you ship them. They are stand-ins: real products need their own photographs.
 

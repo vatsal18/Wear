@@ -73,5 +73,11 @@ export const photo = (m: Model, small = false) => `${import.meta.env.BASE_URL}ph
 
 export const money = (n: number) => '₹' + n.toLocaleString('en-IN')
 
-export const shopUrl = (p: Piece) =>
-  p.url ?? `https://www.google.com/search?udm=28&q=${encodeURIComponent(p.name)}`
+/** What fits the person holding the phone. */
+export const sizes = { top: ['XS', 'S', 'M', 'L', 'XL', 'XXL'], bottom: ['26', '28', '30', '32', '34', '36', '38'], shoe: ['4', '5', '6', '7', '8', '9', '10', '11'] }
+export type Fits = Record<keyof typeof sizes, string>
+/** Their size in this piece, as a shop writes it. Bags, hats and glasses have none. */
+export const sizeOf = (p: Piece, fits: Fits | null) => { const k = slot(p) as keyof Fits; return fits?.[k] ? (k === 'shoe' ? 'UK ' : '') + fits[k] : '' }
+
+export const shopUrl = (p: Piece, size = '') =>
+  p.url ?? `https://www.google.com/search?udm=28&q=${encodeURIComponent(p.name + (size && ' size ' + size))}`

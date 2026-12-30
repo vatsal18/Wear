@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { money, people, pieceById } from '../data'
 import { Stage } from '../stage/stage'
 import { Hello } from './Hello'
+import { Splash } from './Splash'
 import { share } from '../route'
 import { useStore, type Screen } from '../store'
 import { Buy } from './Buy'
@@ -45,17 +46,11 @@ export function App() {
   return (
     <main>
       <canvas key={run} ref={canvas} aria-hidden="true" />
-      {!s.ready && !s.hello && (
-        <div className="boot" role="status" aria-label={failed ? 'Wear could not start' : 'Loading Wear'}>
-          <b style={{ '--l': loaded } as CSSProperties} data-t="Wear">Wear</b>
-          {failed && <p>This needs WebGL 2 and a connection. <button onClick={() => location.reload()}>Try again</button></p>}
-        </div>
-      )}
-
       <Hello />
+      <Splash key={`s${run}`} done={s.ready || !!s.hello} loaded={s.hello ? 1 : loaded} failed={failed && !s.hello} />
 
       {s.ready && <>
-        <h1 className="sr" aria-live="polite">{piece ? piece.name : s.hello ? 'This or that?' : s.look ? 'Look' : s.screen === 'saved' ? 'Saved' : person.name}</h1>
+        <h1 className="sr" aria-live="polite">{piece ? piece.name : s.hello === 'game' ? 'This or that?' : s.hello ? 'You' : s.look ? 'Look' : s.screen === 'saved' ? 'Saved' : person.name}</h1>
         {figure && <div className="sr">{person.pieces.filter(p => p.worn).map(p => <button key={p.id} onClick={() => s.open(p.id)}>{p.name}</button>)}</div>}
         {s.screen === 'index' && <Index />}
         {s.look && !piece && <div className="sr">{s.fit.map(id => <button key={id} onClick={() => s.open(id)}>{pieceById.get(id)!.name}</button>)}</div>}
@@ -80,6 +75,7 @@ export function App() {
               {s.screen === 'feed' && !s.closet && (
                 <Toggle key={person.id} label={`Follow ${person.name}`} on={s.following.includes(person.id)} flip={() => s.follow(person.id)}><Follow on={s.following.includes(person.id)} /></Toggle>
               )}
+              {s.screen === 'saved' && <button className="round mine" data-glass="1" aria-label="You" onClick={s.openMe}><b data-long={s.fits?.top === 'XXL'}>{s.fits?.top ?? '?'}</b></button>}
               <Dock />
               {s.screen === 'saved' && s.saved.length > 1 && <button className="round" data-glass="1" aria-label="Wear together" onClick={s.openLook}><Form /></button>}
               {s.screen === 'feed' && (s.closet
@@ -243,10 +239,12 @@ function useCount(sum: number, ms: number) {
 
 /** Whose clothes these are, and what they come to: a whole wardrobe, or what is saved. */
 function Total() {
-  const { screen, at, saved, look, fit } = useStore()
+  const { screen, at, saved, look, fit, name } = useStore()
   const list = screen === 'saved' ? (look ? fit : saved).map(id => pieceById.get(id)!) : people[at].pieces
   const sum = list.reduce((n, p) => n + p.price, 0)
   const n = useCount(sum, 900)
+  // their own, unless someone sent it
+  const heading = look ? (name && fit.every(id => saved.includes(id)) ? `${name}'s look` : 'Look') : screen === 'saved' ? 'Saved' : people[at].name
   // the big name on the page shrinks into this heading
   const title = useRef<HTMLElement>(null), go = useStore(s => s.go)
   useLayoutEffect(() => {
@@ -256,7 +254,7 @@ function Total() {
   }, [])
   return (
     <header className="head">
-      <b ref={title} data-saved={screen === 'saved'} aria-hidden="true">{look ? 'Look' : screen === 'saved' ? 'Saved' : people[at].name}</b>
+      <b ref={title} data-saved={screen === 'saved'} aria-hidden="true" style={{ '--n': Math.max(6.35, heading.length * .66) } as CSSProperties}>{heading}</b>
       <p className="total">{list.length ? money(n) : 'Nothing yet'}</p>
       {!list.length && !look && <button className="empty" aria-label="Find something to save" onClick={() => go('feed')}><Hanger /></button>}
     </header>
