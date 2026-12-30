@@ -1,35 +1,31 @@
-import { useRef } from 'react'
-import { pieceById, type Sex } from '../data'
-import { calm, Pic, wide } from './Hello'
-import { Back } from './icons'
+import { useRef, useState } from 'react'
+import { face, people, type Sex } from '../data'
+import { useStore } from '../store'
+import { calm, useScreen } from './Hello'
+import { Follow, Prev } from './icons'
 
-export const SEXES: { sex: Sex; name: string; wears: string[] }[] = [
-  { sex: 'women', name: 'Women', wears: ['riva/bow-dress'] }, { sex: 'men', name: 'Men', wears: ['kabir/check-coat'] }, { sex: 'both', name: 'Both', wears: ['riva/silver-heels', 'kabir/chelsea-boots'] },
-]
+export const SEXES: { sex: Sex; name: string }[] = [{ sex: 'women', name: 'Women' }, { sex: 'men', name: 'Men' }, { sex: 'both', name: 'Both' }]
 
 /** Whose clothes: it decides the sizes, what comes up in the game, and who is met first. */
-export function For({ was, w, h, pick, leave }: { was: Sex | ''; w: number; h: number; pick(s: Sex): void; leave(): void }) {
-  const box = useRef<HTMLDivElement>(null), going = useRef(false)
-  const W = Math.min(w - 48, 620), H = (h - 24 - 84) / 3, size = Math.min(W * .5 / wide('Women'), H * .5)
-  const go = (i: number) => {
+export function For() {
+  const { sex: was, turn, back } = useStore(), { w, h } = useScreen(), [now, setNow] = useState<Sex | ''>(''), going = useRef(false)
+  const wide = w > h, H = Math.min(h * (wide ? .84 : .76), wide ? 9999 : w * 1.62), mid = Math.min(w, H * 1.1)
+  const pick = (sex: Sex) => {
     if (going.current) return
-    going.current = true; navigator.vibrate?.([10, 40, 16])
-    if (calm.matches) return pick(SEXES[i].sex)
-    ;[...box.current!.children].forEach((e, n) => e.animate(n === i ? [{ scale: 1 }, { scale: 1.07 }] : [{ translate: '0 0' }, { translate: `${n % 2 ? -120 : 120}vw 0`, rotate: `${n % 2 ? -14 : 14}deg` }],
-      { duration: 400, easing: n === i ? 'cubic-bezier(.3, 1.9, .5, 1)' : 'cubic-bezier(.5, -.3, .9, .6)', fill: 'forwards' }))
-    setTimeout(() => pick(SEXES[i].sex), 430)
+    going.current = true; navigator.vibrate?.([10, 40, 16]); setNow(sex)
+    setTimeout(() => { useStore.setState({ sex }); turn('you') }, calm.matches ? 0 : 420)
   }
+  const on = now || was
   return (
-    <section className="hello for">
-      <div ref={box} role="group" aria-label="Clothes for">
-        {SEXES.map((s, i) => (
-          <button key={s.sex} aria-label={s.name} aria-pressed={was === s.sex} data-dim={!!was && was !== s.sex} style={{ width: W, height: H, fontSize: size }} onClick={() => go(i)}>
-            <b>{s.name}</b>
-            <span className="wears">{s.wears.map((id, n) => <Pic up key={id} piece={pieceById.get(id)!} w={W * (s.wears.length > 1 ? .33 : .46)} h={H - 16} lean={s.wears.length > 1 ? (n ? 6 : -8) : i ? -5 : 5} />)}</span>
-          </button>
-        ))}
-      </div>
-      <div className="ends"><button className="no" aria-label="Close" onClick={leave}><Back /></button></div>
+    <section className="hello duo" data-now={now || undefined}>
+      <h2>Clothes for</h2>
+      {SEXES.slice(0, 2).map((s, i) => { const p = people.find(p => p.id === (i ? 'dax' : 'riva'))!, k = i ? .8 : 1; return (
+        <button key={s.sex} data-sex={s.sex} aria-label={s.name} aria-pressed={on === s.sex} data-dim={!!now && now !== s.sex && now !== 'both'} style={{ left: w / 2 + (i ? 0 : -mid / 2), width: mid / 2, height: H * .8, bottom: 0 }} onClick={() => pick(s.sex)}>
+          <img src={face(p.id)} alt="" draggable={false} style={{ height: H * k, width: H * k * p.cut.w / p.cut.h, marginLeft: -H * k * p.cut.w / p.cut.h * p.cut.mid }} />
+          <span className="gl">{on === s.sex && <Follow on />}{s.name}</span>
+        </button>
+      ) })}
+      <div className="ends"><button className="gl no" aria-label="Back" onClick={back}><Prev /></button><button className="ok" aria-label="Both" aria-pressed={on === 'both'} onClick={() => pick('both')}>{on === 'both' && <Follow on />}Both</button></div>
     </section>
   )
 }

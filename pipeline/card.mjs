@@ -1,14 +1,12 @@
-// node pipeline/card.mjs : public/card.jpg, the picture shown when a link is sent to someone.
+// npm run build && npm run preview, then node pipeline/card.mjs : public/card.jpg and public/icon.png, the picture shown when a link is sent to someone. It is the first screen.
 import { createRequire } from 'node:module'
-import { readFileSync } from 'node:fs'
 import sharp from 'sharp'
 const { chromium } = createRequire(import.meta.url)('playwright')
-const data = (f, t) => `data:${t};base64,${readFileSync(f).toString('base64')}`, meta = JSON.parse(readFileSync('src/photos.json'))
-const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1200, height: 630 } })
-// name, centre, width on the card, lean
-const img = ([n, x, y, w, r = 0]) => `<img src="${data(`public/photos/${n}.webp`, 'image/webp')}" style="left:${x}px;top:${y}px;width:${w * (1 + 2 * meta[n].pad)}px;rotate:${r}deg">`
-await p.setContent(`<style>@font-face{font-family:B;src:url(${data('src/fonts/basteleur-bold.woff2', 'font/woff2')})}
-body{margin:0;background:#fff;height:630px;position:relative;overflow:hidden}img{position:absolute;translate:-50% -50%}b{position:absolute;inset:0;text-align:center;font:400 260px/330px B}</style>
-<b>Wear</b>${[['tiger-top', 185, 200, 285, -5], ['tartan-trousers', 1040, 325, 240, 4], ['croc-boots', 245, 500, 225], ['suede-biker', 765, 455, 300, 3], ['knot-bag', 485, 475, 170, -4]].map(img).join('')}`)
-await p.waitForTimeout(400)
-await sharp(await p.screenshot()).jpeg({ quality: 86 }).toFile('public/card.jpg'); await b.close()
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+const shot = async (width, height, deviceScaleFactor, clip) => {
+  const p = await b.newPage({ viewport: { width, height }, deviceScaleFactor, reducedMotion: 'reduce' }); await p.goto(process.env.URL ?? 'http://localhost:4173/'); await p.waitForSelector('.start .ice'); await p.addStyleTag({ content: '.start button { visibility: hidden }' }); await p.waitForTimeout(3500)
+  const s = sharp(await p.screenshot({ clip })); await p.close(); return s
+}
+await (await shot(1200, 780, 1, { x: 0, y: 14, width: 1200, height: 630 })).jpeg({ quality: 86 }).toFile('public/card.jpg')
+await (await shot(390, 844, 3, { x: 27, y: 306, width: 189, height: 189 })).resize(512).png({ palette: true, quality: 90 }).toFile('public/icon.png') // the icon: the w, on her coat
+await b.close()

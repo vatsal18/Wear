@@ -72,9 +72,10 @@ def make(name, p):
     key = p['src']; im = cv2.imread(f'{work}/src/{key}.jpg').astype('f4') / 255; a = cv2.imread(f'{work}/al2/{key}.png', 0).astype('f4') / 255
     table = key[0] == 't'
     if table:
-        im = balance(im, a)
+        im = im if p.get('white') else balance(im, a)
         im, a = np.rot90(im).copy(), np.rot90(a).copy()
     if p.get('dark'): a = whole(im, a)
+    if p.get('shine'): a = np.minimum(a, ((p['shine'] - im.min(2)) * 8).clip(0, 1))      # the studio, seen past a dark frame
     if p.get('cut'): cv2.fillPoly(a, [(np.array(p['cut']) * a.shape[::-1]).astype(int)], 0)      # something of the studio's: an outline in fractions of the picture
     if p.get('tape'): a = np.minimum(a, cv2.dilate(cv2.morphologyEx((a > .5).astype('u1'), cv2.MORPH_OPEN, np.ones((p['tape'], 1), 'u1')), np.ones((3, 3), 'u1')).astype('f4'))
     a = clean(a, 7 if table else 3)
@@ -84,10 +85,13 @@ def make(name, p):
     ys, xs = np.nonzero(a > .3); x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
     im, a = im[y0:y1, x0:x1].clip(0, 1), a[y0:y1, x0:x1].clip(0, 1)
     if p.get('patch'):                                             # printing no one needs to read: an outline in fractions of the garment
-        H, W = a.shape; f = 500 / W; low = (cv2.resize(im, None, fx=f, fy=f, interpolation=cv2.INTER_AREA) * 255).astype('u1'); hole = np.zeros(low.shape[:2], 'u1')
+        im = bleed(im, a); H, W = a.shape; f = 500 / W; low = (cv2.resize(im, None, fx=f, fy=f, interpolation=cv2.INTER_AREA) * 255).astype('u1'); hole = np.zeros(low.shape[:2], 'u1')
         cv2.fillPoly(hole, [(np.array(p['patch']) * [low.shape[1], low.shape[0]]).astype(int)], 255)
         soft = cv2.GaussianBlur(cv2.resize(cv2.dilate(hole, np.ones((5, 5), 'u1')), (W, H)).astype('f4') / 255, (0, 0), 2)[..., None]
         im = im * (1 - soft) + cv2.resize(cv2.inpaint(low, hole, 6, cv2.INPAINT_TELEA), (W, H), interpolation=cv2.INTER_CUBIC).astype('f4') / 255 * soft
+        if p.get('weave'):                                         # and the weave, from a clean part of it: left, top and size
+            x, y, n = p['weave']; x, y, n = int(x * W), int(y * H), int(n * W); t = (im - cv2.GaussianBlur(im, (0, 0), 5))[y:y + n, x:x + n]; t = np.hstack([t, t[:, ::-1]]); t = np.vstack([t, t[::-1]])
+            im = im + np.tile(t, (H // n + 1, W // n + 1, 1))[:H, :W] * soft
     size = [(x1 - x0), (y1 - y0)]                                  # table pixels: every garment to one scale
     long = p.get('long', 1040)
     im = bleed(im, a)
@@ -95,6 +99,14 @@ def make(name, p):
         im = grained(im)
         # the outline: rounded off, then drawn in by a thread
         a = cv2.GaussianBlur(cv2.resize(a, None, fx=4, fy=4, interpolation=cv2.INTER_CUBIC), (0, 0), 5); a = ((a - .66) * 3.2 + .5).clip(0, 1)
+    if p.get('even') or p.get('white') or p.get('black'):
+        m = a[..., None] if a.shape == im.shape[:2] else None; lum = im.mean(2, keepdims=True); W = im.shape[1]
+        if p.get('even'):                                          # a shadow that fell across it: every part as light as the whole
+            q = lambda x: cv2.GaussianBlur(cv2.resize(x, None, fx=.1, fy=.1, interpolation=cv2.INTER_AREA), (0, 0), W * .1 * .016); near = cv2.resize(q(lum * m) / np.maximum(q(m), .02), (W, im.shape[0]), interpolation=cv2.INTER_CUBIC)[..., None]
+            im = (im * (np.median(lum[m > .9]) / np.maximum(near, .05)) ** p['even']).clip(0, 1); lum = im.mean(2, keepdims=True); im = im + (lum * np.median((im / np.maximum(lum, .05))[m[..., 0] > .9], 0) - im) * p['even']; im = im.clip(0, 1)
+        if p.get('white'):                                         # white cloth on a white board: light, but its folds still show
+            lo, hi = np.percentile(lum[m > .9], (4, 97)); k = ((lum - lo) / (hi - lo)).clip(-.6, 1.2); tone = im / np.maximum(lum, .05); im = ((p['white'] + (.955 - p['white']) * k) * tone).clip(0, .985)
+        if p.get('black'): im = im + (lum - im) * p['black']       # black that the lamp turned green
     if p.get('lift'): im = im ** (1 / (1 + p['lift']))             # opens the folds of dark cloth
     k = long / max(a.shape); w, h = round(a.shape[1] * k), round(a.shape[0] * k)
     im = cv2.resize(im, (w, h), interpolation=cv2.INTER_AREA); a = cv2.resize(a, (w, h), interpolation=cv2.INTER_AREA)

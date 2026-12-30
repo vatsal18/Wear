@@ -20,37 +20,29 @@ const start = async (d = {}, size = { width: 340, height: 700 }) => {
 const step = async (name, f) => { await f(); console.log('ok', name) }
 const you = async () => {
   const t = await start({ own: ['dax/flight-jacket'] }), { p } = t
-  await step('the profile is a closet: everything they picked hangs or stands in it', async () => {
+  await step('the profile is a closet: everything they picked stands in glass, theirs with a tick', async () => {
     await t.open(); await t.title('Riva'); await t.tap('You'); await t.title('Profile'); assert.equal(await t.hash(), '#you'); assert.equal(await p.locator('.self').textContent(), 'Zara')
-    assert.deepEqual(await p.evaluate(() => ['0', '1'].map(r => document.querySelectorAll(`[data-row="${r}"]`).length)), [3, 1])
+    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.case .scroll button')].map(e => e.ariaLabel)), ['Flight jacket, yours', 'Suede biker', 'Dark jeans', 'Croc boots']); assert.equal(await p.locator('.cell i').count(), 1)
   })
-  await step('hangers sit in the clothes and on the rail, and nothing written touches a side, at any size', async () => {
+  await step('the glass is where the finger goes, whatever is scrolled, and nothing touches a side at any size', async () => {
+    const { default: sharp } = await import('sharp')
     for (const [width, height] of [[300, 568], [340, 700], [390, 844], [768, 1024], [1280, 800]]) {
-      await p.setViewportSize({ width, height }); await t.wait(1800)
-      const r = await p.evaluate(() => {
-        const box = e => e.getBoundingClientRect(), pole = box(document.querySelector('.pole')), dock = box(document.querySelector('footer .row')).top
-        return { side: Math.min(...[...document.querySelectorAll('.self, .views button, footer button')].map(e => Math.min(box(e).left, innerWidth - box(e).right))),
-          hooks: [...document.querySelectorAll('[data-row="0"]')].every(e => { const h = box(e.querySelector('.hook path')), c = box(e.querySelector('.pic')); return h.top < pole.top && Math.max(...[...e.querySelectorAll('.hook path')].map(x => box(x).bottom)) > c.top + c.height * .04 && (h.left + h.right) / 2 > c.left && (h.left + h.right) / 2 < c.right }),
-          clear: Math.min(...[...document.querySelectorAll('[data-row] .pic')].map(e => dock - box(e).bottom)), apart: Math.min(...[...document.querySelectorAll('[data-row="1"] .pic')].map(e => box(e).top)) - Math.max(...[...document.querySelectorAll('[data-row="0"] .pic')].map(e => box(e).bottom)) }
-      }); assert.ok(r.side >= 23.5 && r.hooks && r.clear >= 0 && r.apart > -8, width + ' ' + JSON.stringify(r))
+      await p.setViewportSize({ width, height }); await t.wait(1500)
+      const r = await p.evaluate(() => { const box = e => e.getBoundingClientRect(), c = box(document.querySelectorAll('.cell')[1]); return { side: Math.min(...[...document.querySelectorAll('.self, .views button, footer button, .cell, .me .mine')].map(e => Math.min(box(e).left, innerWidth - box(e).right))), c: { x: c.x + c.width * .3, y: c.y + c.height * .3, width: c.width * .4, height: c.height * .4 } } })
+      const px = await sharp(await p.screenshot({ clip: r.c })).greyscale().raw().toBuffer(), ink = [...px].filter(v => v < 200).length / px.length; assert.ok(r.side >= 23.5 && ink > .15, width + ' ' + JSON.stringify(r) + ink)
     }
     await p.setViewportSize({ width: 340, height: 700 }); await t.wait(500)
   })
-  await step('a flick goes along the rail, the clothes swing, then hang still', async () => {
-    const lean = () => p.evaluate(() => Math.max(...[...document.querySelectorAll('[data-row="0"]')].map(e => Math.abs(parseFloat(e.style.transform.match(/rotate\((.+?)deg/)[1]))))), front = () => p.evaluate(() => [...document.querySelectorAll('[data-row="0"]')].sort((a, b) => b.style.zIndex - a.style.zIndex)[0].querySelector('button').ariaLabel)
-    const a = await front(); let most = 0; await p.mouse.move(250, 330); await p.mouse.down(); for (let i = 1; i < 12; i++) { await p.mouse.move(250 - i * 14, 330); await t.wait(20); most = Math.max(most, await lean()) } await p.mouse.up()
-    await t.wait(3500); assert.ok(most > 1.5, 'lean ' + most); assert.ok(await lean() < .4); assert.notEqual(await front(), a); await t.title('Profile')
-  })
   await step('a piece they have opens, and can be handed back', async () => {
-    await p.locator('[data-row="0"] button[aria-label="Flight jacket"]').click({ position: { x: 60, y: 120 } }); await t.title('Flight jacket'); assert.match(await p.locator('.price').textContent(), /Yours/); await t.tap('Yours'); assert.deepEqual(await t.kept('own'), []); await t.tap('Close'); await t.title('Profile')
+    await t.tap('Flight jacket, yours'); await t.title('Flight jacket'); assert.match(await p.locator('.price').textContent(), /Yours/); await t.tap('Yours'); assert.deepEqual(await t.kept('own'), []); await t.tap('Close'); await t.title('Profile')
   })
   await step('following: choosing stays on the profile, and home follows', async () => {
     await t.wait(500); await t.tap('Following'); await t.tap('Choose people'); await t.title('Who?'); await p.goBack(); await t.title('Profile'); await t.wait(500); await t.tap('Choose people'); await t.title('Who?')
-    await t.tap('Riva'); await t.tap('Oona'); await t.tap('Dax'); await t.tap('Done'); await t.title('Profile'); assert.deepEqual(await t.kept('following'), ['dax'])
+    await t.tap('Riva'); await t.tap('Oona'); await t.tap('Dax'); await t.tap('Follow 1'); await t.title('Profile'); assert.deepEqual(await t.kept('following'), ['dax'])
     await t.tap('Dax'); await t.title('Dax'); await t.tap('You'); await t.tap('Closet')
   })
   await step('starting over asks once, then forgets everything', async () => {
-    await t.wait(500); await t.tap('Sizes'); await t.title('You'); await t.tap('Start over'); assert.equal((await t.kept('saved')).length, 3); await t.tap('Erase everything?'); await t.title('Clothes for'); assert.deepEqual([await t.kept('saved'), await t.kept('name'), await t.kept('following')], [[], '', []])
+    await t.wait(500); await t.tap('Sizes'); await t.title('You'); await t.tap('Start over'); assert.equal((await t.kept('saved')).length, 3); await t.tap('Erase everything?'); await t.title('Wear'); assert.deepEqual([await t.kept('saved'), await t.kept('name'), await t.kept('following')], [[], '', []])
   })
   await p.context().close()
   const e = await start({ name: '', fits: null, sex: '', following: [], saved: [] })
@@ -63,8 +55,8 @@ const you = async () => {
 const wall = async () => {
   const t = await start(), { p } = t, n = () => p.locator('.cloths > div').count()
   await step('every garment is on the wall, by kind and by word', async () => {
-    await t.open('#names'); await t.tap('All clothes'); await t.title('Clothes'); assert.equal(await t.hash(), '#clothes'); assert.equal(await n(), 57)
-    await t.tap('Shoes'); assert.equal(await n(), 9); await p.getByLabel('Search clothes').fill('black boots'); assert.equal(await n(), 2)
+    await t.open('#names'); await t.tap('All clothes'); await t.title('Clothes'); assert.equal(await t.hash(), '#clothes'); assert.equal(await n(), 82)
+    await t.tap('Shoes'); assert.equal(await n(), 11); await p.getByLabel('Search clothes').fill('black boots'); assert.equal(await n(), 3)
     await p.getByLabel('Search clothes').fill('kabir zebra'); await p.getByText('Nothing like that').waitFor(); await t.tap('All'); await p.getByLabel('Search clothes').fill('red'); assert.ok(!(await p.locator('.cloths').innerHTML()).includes('Flared')); await p.getByLabel('Search clothes').fill('')
   })
   await step('the threads run through the colours', async () => {
@@ -116,7 +108,7 @@ const shop = async () => {
   })
   await step('got it: from wished for to theirs', async () => {
     await buy(); await t.tap('Yes, got it'); assert.deepEqual(await t.kept('own'), ['riva/suede-biker']); assert.ok(!(await t.kept('saved')).includes('riva/suede-biker')); assert.equal(await t.on('Yours'), 'true'); assert.match(await p.locator('.price').textContent(), /Yours/)
-    await t.open('#you'); assert.equal(await p.locator('[data-row="0"] button').first().getAttribute('aria-label'), 'Suede biker'); await t.open('#saved'); await t.tap('Wear together'); await t.title('Look'); assert.ok(decodeURIComponent(await t.hash()).includes('riva/suede-biker'))
+    await t.open('#you'); assert.equal(await p.locator('.case .scroll button').first().getAttribute('aria-label'), 'Suede biker, yours'); await t.open('#saved'); await t.tap('Wear together'); await t.title('Look'); assert.ok(decodeURIComponent(await t.hash()).includes('riva/suede-biker'))
   })
   await step('nonsense in storage is dropped, not shown', async () => {
     const j = await start({ own: 'x', looks: [['nobody/x'], 4, ['riva/bow-dress', 'gone/y']], name: '<b>' }); await j.open('#you'); await j.title('Profile'); await j.tap('Looks'); assert.equal(await j.p.locator('.worn').count(), 2); await j.p.context().close()

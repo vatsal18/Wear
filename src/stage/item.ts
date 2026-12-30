@@ -16,7 +16,7 @@ export class Spring {
   set(x: number) { this.x = x; this.v = 0 }
 }
 
-async function fetchMap(url: string) {
+export async function fetchMap(url: string) {
   for (let n = 0; ; n++) {
     try {
       const r = await fetch(url, { cache: n ? 'reload' : 'default' }); if (!r.ok) throw new Error(`${url}: ${r.status}`)

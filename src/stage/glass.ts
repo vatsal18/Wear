@@ -14,6 +14,7 @@ export const passMaterial = () => new THREE.ShaderMaterial({
     uCount: { value: 0 },
     uEdge: { value: new THREE.Vector4(0, 0, 1, 1) },   // blur at top, bottom (0..1); where each band ends (css px)
     uZone: { value: new THREE.Vector4(1, 0, 1, 0) },   // the two bands of the page that hold glass
+    uLens: { value: new THREE.Vector4(0, 0, 1, 0) },   // centre, radius (css px), strength
     uRamp: { value: 104 },   // how far the top band takes to clear
     uBox: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) },     // centre, half size (css px)
     uArg: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) },     // radius, group, strength, press
@@ -23,7 +24,7 @@ export const passMaterial = () => new THREE.ShaderMaterial({
     precision highp float;
     varying vec2 vUv;
     uniform sampler2D uScene; uniform vec2 uRes; uniform float uDpr, uTime; uniform int uCount;
-    uniform vec4 uBox[${MAX}], uArg[${MAX}], uEdge; uniform float uRamp; uniform vec4 uZone;
+    uniform vec4 uBox[${MAX}], uArg[${MAX}], uEdge, uLens; uniform float uRamp; uniform vec4 uZone;
 
     float box(vec2 p, vec4 b, float r){ vec2 q = abs(p - b.xy) - b.zw + r; return min(max(q.x, q.y), 0.) + length(max(q, 0.)) - r; }
 
@@ -61,6 +62,32 @@ export const passMaterial = () => new THREE.ShaderMaterial({
       return s / 14.;
     }
 
+    vec3 bent(vec2 at, vec2 split){
+      vec2 k = vec2(1., -1.) * uDpr / uRes, o = vec2(0., 1.);
+      return vec3(textureLod(uScene, o + (at - split) * k, 0.).r, textureLod(uScene, o + at * k, 0.).g, textureLod(uScene, o + (at + split) * k, 0.).b);
+    }
+    // a magnifying lens held in a ring of clear glass
+    vec4 lens(vec2 px){
+      float r = uLens.z; vec2 q = (px - uLens.xy) / r; float l = length(q); vec2 n = q / max(l, 1e-4);
+      float cover = clamp((1. - l) * r * uDpr + .5, 0., 1.); if (cover <= 0.) return vec4(0.);
+      const float R = .86; vec3 c; float up = dot(n, normalize(vec2(-.5, -.86)));
+      if (l < R) {
+        float t = l / R, k = mix(.60, .86, t * t * t * t);
+        c = bent(uLens.xy + q * r * k, n * r * .022 * t * t * t);
+        c *= 1. - .16 * smoothstep(.90, 1., t);
+        // the light that slides over the top of it
+        float s = smoothstep(.60, .86, t) * smoothstep(.97, .90, t); c = mix(c, vec3(1.), s * (.55 * smoothstep(.80, 1., up) + .22 * smoothstep(.90, 1., -up)));
+      } else {
+        // round glass: the page is folded over in it
+        float t = (l - R) / (1. - R) * 2. - 1., tilt = t * abs(t), deep = sqrt(max(0., 1. - t * t));
+        c = bent(uLens.xy + n * r * (R + (1. - R) * .5 - tilt * .30), n * r * .035 * abs(t));
+        c *= 1. - .34 * pow(abs(t), 3.) * (1. - .5 * up); c = mix(c, vec3(1.), .16 * deep);
+        float glint = smoothstep(.72, .98, up) * smoothstep(.62, .12, abs(t + .28)) + .55 * smoothstep(.86, 1., -up) * smoothstep(.5, .1, abs(t - .2));
+        c = mix(c, vec3(1.), glint * .92);
+      }
+      return vec4(c, cover);
+    }
+
     void main(){
       vec2 px = vec2(vUv.x, 1. - vUv.y) * uRes / uDpr;
       // progressive blur: nothing at the inner end of the band, full at the edge of the screen
@@ -70,6 +97,7 @@ export const passMaterial = () => new THREE.ShaderMaterial({
       vec3 c = blur > .6 ? soft(vUv, blur) : seen(vUv, 0.);
       // the name and total sit on the top band: clear the page behind it
       c = mix(c, vec3(1.), max(edge * edge * .5, smoothstep(.15, .72, e2.x) * .9));
+      if (uLens.w > .01) { vec4 e = lens(px); c = mix(c, e.rgb, e.a * min(uLens.w, 1.)); }
       bool near = (px.y > uZone.x && px.y < uZone.y) || (px.y > uZone.z && px.y < uZone.w);
       vec3 f = near ? field(px) : vec3(1e4, 0., 0.);
       float cover = clamp(.5 - f.x * uDpr, 0., 1.) * f.y;

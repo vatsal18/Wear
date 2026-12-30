@@ -1,10 +1,10 @@
-import { people, pieceById } from './data'
+import { nowCalled, people, pieceById } from './data'
 import { useStore } from './store'
 
 type S = ReturnType<typeof useStore.getState>
 
 /** How many steps back lead to the first page. */
-const STEP = { '': 0, for: 1, you: 2, who: 3, game: 4, me: 1, mefor: 2, mewho: 1, find: 1 }
+const STEP = { '': 0, start: 1, for: 2, you: 3, who: 4, game: 5, me: 1, mewho: 1, find: 1 }
 const depth = (s: S) => (s.screen === 'feed' ? 0 : s.screen === 'wall' ? 2 : 1) + Number(s.closet) + Number(s.look) + Number(!!s.piece) + STEP[s.hello]
 
 /** The address of what is on screen: #riva, #riva/wardrobe, #riva/suede-biker, #look=riva/suede-biker,dax/dark-jeans */
@@ -18,10 +18,10 @@ export const address = (s: S) => {
 const url = (s: S) => location.pathname + location.search + address(s)
 
 function visit(hash: string) {
-  const h = decodeURIComponent(hash.slice(1)), at = people.findIndex(p => p.id === h.split('/')[0])
+  const at0 = decodeURIComponent(hash.slice(1)), h = at0.startsWith('look=') ? at0 : at0.endsWith('/wardrobe') ? nowCalled(at0.slice(0, -9)) + '/wardrobe' : nowCalled(at0), at = people.findIndex(p => p.id === h.split('/')[0])
   const base = { at: at < 0 ? useStore.getState().order[0] : at, screen: 'feed', closet: false, look: false, from: null, among: null, tag: '', pool: [] as string[], hello: '', piece: null, pump: 0 } as const
   if (h.startsWith('look=')) {
-    const [ids, by] = h.slice(5).split('&by='), fit = [...new Set(ids.split(','))].filter(id => pieceById.has(id)).slice(0, 8)
+    const [ids, by] = h.slice(5).split('&by='), fit = [...new Set(ids.split(',').map(nowCalled))].filter(id => pieceById.has(id)).slice(0, 8)
     useStore.setState(fit.length ? { ...base, screen: 'saved', look: true, fit, tag: by?.trim() ? `${by.trim().slice(0, 14)}'s look` : '' } : base)
   } else if (h === 'wear') { useStore.setState(base); useStore.getState().greet() }
   else if (h === 'you' || h.startsWith('you/')) useStore.setState({ ...base, screen: 'me', hello: h === 'you/sizes' ? 'me' : h === 'you/people' ? 'mewho' : '' })

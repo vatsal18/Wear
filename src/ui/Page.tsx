@@ -7,7 +7,7 @@ import { useStore } from '../store'
 const kept: Record<string, number> = {}
 
 /** A page that scrolls. It goes out of focus towards an edge only while there is more beyond it, and is where it was left on the way back. */
-export function Page({ id, className = '', head, children, scrolled, box, style }: { id: string; style?: CSSProperties; className?: string; head?: ReactNode; children: ReactNode; scrolled?(e: HTMLElement): void; box?: RefObject<HTMLDivElement | null> }) {
+export function Page({ id, className = '', head, back, children, scrolled, box, style }: { id: string; style?: CSSProperties; className?: string; head?: ReactNode; back?: ReactNode; children: ReactNode; scrolled?(e: HTMLElement): void; box?: RefObject<HTMLDivElement | null> }) {
   const look = (e: HTMLElement) => {
     kept[id] = e.scrollTop
     const shell = e.parentElement!
@@ -23,6 +23,7 @@ export function Page({ id, className = '', head, children, scrolled, box, style 
   }, [])
   return (
     <section className={'page ' + className} style={style}>
+      {back}
       <div className="scroll" ref={put} onScroll={e => look(e.currentTarget)}><div>{children}</div></div>
       <div className="haze" data-at="top" aria-hidden="true"><i /><i /><i /></div><div className="haze" data-at="foot" aria-hidden="true"><i /><i /><i /></div>
       {head}

@@ -30,6 +30,8 @@ export const Shuffle = () => <Mark><path d="M4.500 9h3.200c4.800 0 6.200 10 11 1
 /** Up and out of the tray. */
 export const Send = () => <Mark><path d="M14 16V5.500M9.300 9.600 14 5l4.700 4.600M6 15.500v5c0 1.200.8 2 2 2h12c1.200 0 2-.8 2-2v-5" strokeWidth="3.600" /></Mark>
 export const Back = () => <Mark><path d="M8 8l12 12M20 8 8 20" /></Mark>
+/** A step back. */
+export const Prev = () => <Mark><path d="M16.800 6.500 9.300 14l7.500 7.500" /></Mark>
 export const Out = () => <Mark><path d="M8.5 19.5 19 9M10.5 8.500H19.500V17.5" /></Mark>
 export const Lens = () => <Mark><circle cx="12.5" cy="12.5" r="6.3" strokeWidth="3.6" /><path d="m18 18 4 4" /></Mark>
 /** Plus that folds into a tick. */

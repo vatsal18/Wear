@@ -3,6 +3,7 @@ import { money, people, pieceById } from '../data'
 import { Stage } from '../stage/stage'
 import { Hello, Pic } from './Hello'
 import { Splash } from './Splash'
+import { door } from './Start'
 import { share } from '../route'
 import { sameLook, useStore, type Screen } from '../store'
 import { like, ownerOf } from '../taste'
@@ -28,6 +29,8 @@ export function App() {
   const [loaded, setLoaded] = useState(0)
   const [failed, setFailed] = useState(false)
   const [run, setRun] = useState(0)
+  const [open, setOpen] = useState(false)
+  useEffect(() => { door.then(() => setOpen(true)) }, [])
 
   useEffect(() => {
     let stage: Stage | undefined, live = true, wait = () => {}
@@ -51,11 +54,12 @@ export function App() {
     <main>
       <canvas key={run} ref={canvas} aria-hidden="true" />
       <Hello />
-      <Splash key={`s${run}`} done={s.ready || !!s.hello} loaded={s.hello ? 1 : loaded} failed={failed && !s.hello} />
+      <Splash key={`s${run}`} done={s.hello ? open : s.ready} loaded={s.hello ? 1 : loaded} failed={failed && !s.hello} />
 
       {s.ready && <>
-        <h1 className="sr" aria-live="polite">{piece ? piece.name : s.hello === 'game' || s.hello === 'find' ? 'This or that?' : s.hello.endsWith('for') ? 'Clothes for' : s.hello.endsWith('who') ? 'Who?' : s.hello ? 'You' : s.look ? 'Look' : s.screen === 'saved' ? 'Saved' : s.screen === 'wall' ? 'Clothes' : s.screen === 'me' ? 'Profile' : person.name}</h1>
+        <h1 className="sr" aria-live="polite">{piece ? piece.name : s.hello === 'game' || s.hello === 'find' ? 'This or that?' : s.hello === 'start' ? 'Wear' : s.hello === 'for' ? 'Clothes for' : s.hello.endsWith('who') ? 'Who?' : s.hello ? 'You' : s.look ? 'Look' : s.screen === 'saved' ? 'Saved' : s.screen === 'wall' ? 'Clothes' : s.screen === 'me' ? 'Profile' : person.name}</h1>
         {figure && <div className="sr">{person.pieces.filter(p => p.worn).map(p => <button key={p.id} onClick={() => s.open(p.id)}>{p.name}</button>)}</div>}
+        {figure && <><Tag /><Toggle key={person.id} place="corner" label={`Follow ${person.name}`} on={s.following.includes(person.id)} flip={() => s.follow(person.id)}><Follow on={s.following.includes(person.id)} /></Toggle></>}
         {s.screen === 'index' && <Index />}
         {!s.hello && !piece && s.screen === 'wall' && <Wall />}
         {!s.hello && !piece && s.screen === 'me' && <Me />}
@@ -87,12 +91,8 @@ export function App() {
             </div>
           ) : (
             <div className="row">
-              {s.screen === 'feed' && (
-                <Toggle key={person.id} label={`Follow ${person.name}`} on={s.following.includes(person.id)} flip={() => s.follow(person.id)}><Follow on={s.following.includes(person.id)} /></Toggle>
-              )}
               {s.screen === 'index' && <button className="round" data-glass="1" aria-label="All clothes" onClick={() => s.go('wall')}><Rail /></button>}
               {s.screen === 'wall' && <button className="round" data-glass="1" aria-label="Close clothes" onClick={s.back}><Back /></button>}
-              {s.screen === 'me' && <button className="round mine" data-glass="1" aria-label="Sizes" onClick={() => s.turn('me')}><b data-long={s.fits?.top === 'XXL'}>{s.fits?.top ?? '?'}</b></button>}
               <Dock />
               {(s.screen === 'saved' || s.screen === 'me') && s.saved.length + s.own.length > 1 && <button className="round" data-glass="1" aria-label="Wear together" onClick={() => s.openLook()}><Form /></button>}
               {s.screen === 'index' && people.length - s.following.length > 1 && <button className="round mine" data-glass="1" aria-label="Find someone new" onClick={() => s.turn('find')}><b>or</b></button>}
@@ -108,11 +108,24 @@ export function App() {
 }
 
 /** A round control with a state: ink floods the glass when it is on. */
-function Toggle({ label, on, flip, children }: { label: string; on: boolean; flip(): void; children: ReactNode }) {
+function Toggle({ label, on, flip, children, place = '' }: { place?: string; label: string; on: boolean; flip(): void; children: ReactNode }) {
   const mark = useRef<HTMLSpanElement>(null)
   return (
-    <button className="round toggle" data-glass="1" aria-label={label} aria-pressed={on}
+    <button className={`round toggle ${place}`} data-glass="1" aria-label={label} aria-pressed={on}
       onClick={() => { flip(); kick(mark.current, !on); navigator.vibrate?.(on ? 6 : [10, 50, 14]) }}><span ref={mark}>{children}</span></button>
+  )
+}
+
+/** What is under the lens: its name, its price, and whether it is saved. The stage keeps it beside the lens. */
+function Tag() {
+  const { spot, saved, own, save, open } = useStore(), p = pieceById.get(spot), mark = useRef<HTMLSpanElement>(null)
+  if (!p) return null
+  const mine = own.includes(p.id), on = mine || saved.includes(p.id)
+  return (
+    <div className="tag" data-tag data-glass="2">
+      <button aria-label={`Open ${p.name}`} onClick={() => open(p.id)}><b>{p.name}</b>{money(p.price)}</button>
+      <button className="save" aria-label={mine ? `Yours, ${p.name}` : `Save ${p.name}`} aria-pressed={on} disabled={mine} onClick={() => { save(p.id); kick(mark.current, !on); navigator.vibrate?.(on ? 6 : [10, 50, 14]) }}><span ref={mark}>{mine ? <Follow on /> : <Hanger on={on} />}</span></button>
+    </div>
   )
 }
 
@@ -292,7 +305,7 @@ function Total() {
   const title = useRef<HTMLElement>(null), go = useStore(s => s.go)
   useLayoutEffect(() => {
     const el = title.current!; if (screen === 'saved' || calm.matches) return
-    const from = Math.min(innerWidth - 48, innerHeight * (innerWidth < 700 ? .906 : 1)) / el.offsetWidth
+    const from = (Stage.now?.place(at).w ?? el.offsetWidth) / el.offsetWidth
     el.animate([{ transform: `scale(${from})` }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.25, 1.2, .4, 1)' })
   }, [])
   return (

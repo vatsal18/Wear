@@ -4,6 +4,8 @@ import { duel, match, pool, ROUNDS, type Past } from '../match'
 import { Stage } from '../stage/stage'
 import { useStore } from '../store'
 import { Back, Hanger } from './icons'
+import { For } from './For'
+import { Start } from './Start'
 import { Who } from './Who'
 import { You } from './You'
 
@@ -18,7 +20,7 @@ export function useScreen() {
 }
 
 /** How wide a word is in the big letters, for every px of their size. */
-export const wide = (t: string) => { const g = document.createElement('canvas').getContext('2d')!; g.font = '100px Basteleur, serif'; return g.measureText(t).width / 100 }
+export const wide = (t: string) => { const g = document.createElement('canvas').getContext('2d')!; g.font = '100px Chubbo, sans-serif'; return g.measureText(t).width / 100 }
 
 /** A garment as large as its place allows; long ones lie down where the place is wide, unless they are to stay up. */
 export function Pic({ piece, w, h, lean = 0, up = false }: { piece: Piece; w: number; h: number; lean?: number; up?: boolean }) {
@@ -39,8 +41,9 @@ export function Hello() {
   const game = hello === 'game' || hello === 'find'
   useEffect(() => { if (game) { setRun(n => n + 1); setLeaving(false) } }, [game])
   if (hello === 'who' || hello === 'mewho') return <Who />
-  // one page for both questions, so going back loses nothing
-  if (hello && !game) return <You key={hello.startsWith('me') ? 'me' : 'you'} />
+  if (hello === 'start') return <Start />
+  if (hello === 'for') return <For />
+  if (hello === 'you' || hello === 'me') return <You key={hello} />
   if (!game && !leaving) return null
   return <Game key={run} leave={setLeaving} />
 }
@@ -157,12 +160,12 @@ function Reveal({ at, from, picks, w, h, leave }: { at: number; from: number[]; 
       if (!stage || calm.matches) { end(); return }
       requestAnimationFrame(() => {
         // the name goes up to where it stands on the page
-        const g = document.createElement('canvas').getContext('2d')!; g.font = `${size}px Basteleur`
+        const g = document.createElement('canvas').getContext('2d')!; g.font = `${size}px Chubbo`
         const m = g.measureText(name), r = reel.current!.parentElement!.getBoundingClientRect(), t = stage.place(at)
         const base = r.top + (line - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent
         const y = base + (m.actualBoundingBoxDescent - m.actualBoundingBoxAscent) / 2, k = t.w / (m.actualBoundingBoxLeft + m.actualBoundingBoxRight)
         const n = reel.current!.parentElement!; n.style.transformOrigin = `50% ${y - r.top}px`; n.style.overflow = 'visible'
-        n.animate([{ transform: 'none' }, { transform: `translateY(${t.y - y}px) scale(${k})` }], { duration: 620, easing: 'cubic-bezier(.6, 0, .2, 1)', fill: 'forwards' })
+        n.animate([{ transform: 'none' }, { transform: `translate(${t.x - (r.left + r.width / 2)}px, ${t.y - y}px) scale(${k})` }], { duration: 620, easing: 'cubic-bezier(.6, 0, .2, 1)', fill: 'forwards' })
         // and the picks go where they are kept
         const to = document.querySelector('nav [aria-label^="Saved"]'), d = to ? middle(to) : { x: w * .6, y: h - 56 }
         box.current!.querySelectorAll('.around').forEach((e, i) => { const c = middle(e); e.animate([{ translate: '0px 0px', scale: 1 }, { translate: `${d.x - c.x}px ${d.y - c.y}px`, scale: .05, rotate: '20deg' }], { duration: 460, delay: i * 50, easing: 'cubic-bezier(.6, 0, .8, .5)', fill: 'forwards' }) })

@@ -1,68 +1,56 @@
-import { useState, type CSSProperties } from 'react'
-import { money, people, photos, pieceById } from '../data'
+import { useRef, useState, type CSSProperties } from 'react'
+import { face, money, people, photo, photos, pieceById } from '../data'
+import { Shelf, type Thing } from '../stage/ice'
 import { useStore } from '../store'
 import { ownerOf, today } from '../taste'
 import { Flick } from './Flick'
-import { Pic, useScreen, wide } from './Hello'
-import necks from '../necks.json'
+import { useGlass } from './glass'
+import { useScreen, wide } from './Hello'
 import { Follow } from './icons'
 import { lift, Outfit, Page } from './Page'
 
 const VIEWS = ['Closet', 'Looks', 'Following'] as const
 let open: typeof VIEWS[number] = 'Closet'
 
-/** The one holding the phone: their own closet, doors open. */
+/** The one holding the phone: their clothes, set in glass. */
 export function Me() {
   const s = useStore(), { name, turn } = s, { w, h } = useScreen(), [view, setView] = useState(open)
-  const word = name || 'You', size = Math.min((w - 48) / (wide(word) + .1), h * .15, 150), top = 24 + size * 1.08, foot = 24 + Math.min(64, Math.max(48, w * .16))
-  const room = h - top - 48 - foot
+  const word = name || 'You', size = Math.min((w - 48 - 84) / (wide(word) + .1), h * .11, 84), top = 24 + 72, foot = 24 + Math.min(64, Math.max(48, w * .16))
   return (
     <section className="me">
-      <button className="self" aria-label={`${word}, change name and sizes`} onClick={() => turn('me')} style={{ fontSize: size, height: size * 1.08 }}>{word}</button>
+      <button className="self" aria-label={`${word}, change name and sizes`} onClick={() => turn('me')} style={{ fontSize: size }}>{word}</button>
+      <button className="round mine corner" data-glass="1" aria-label="Sizes" onClick={() => turn('me')}><b>{s.fits?.top ?? '?'}</b></button>
       <div className="views" role="group" aria-label="Show">{VIEWS.map(v => <button key={v} aria-pressed={v === view} onClick={() => { open = v; setView(v); navigator.vibrate?.(6) }}>{v}</button>)}</div>
-      {view === 'Closet' ? <Rail w={w} h={room} /> : view === 'Looks' ? <Looks w={w} h={room} /> : <Crowd w={w} from={top + 48} />}
+      {view === 'Closet' ? <Closet key="c" w={w} from={top + 48} /> : view === 'Looks' ? <Looks w={w} h={h - top - 48 - foot} /> : <Crowd key="f" w={w} from={top + 48} />}
     </section>
   )
 }
 
-/** What hangs, on the rail; what stands, on the floor below it. */
-function Rail({ w, h }: { w: number; h: number }) {
-  const { own, saved, go } = useStore(), all = [...own, ...saved.filter(id => !own.includes(id))].map(id => pieceById.get(id)!)
-  const hangs = all.filter(p => ['top', 'bottom'].includes(photos[p.model].kind)), stands = all.filter(p => !hangs.includes(p)), ids = [...hangs, ...stands].map(p => p.id)
-  const hook = 40, low = stands.length ? Math.min(118, h * .23) : 0, tall = h - 18 - hook - low - 20
-  // one scale for everything, so a coat stays longer than a jacket; a short closet hangs larger
-  const k = Math.min(tall / Math.max(560, ...hangs.map(p => photos[p.model].h)), w * (w > h ? .3 : .68) / Math.max(420, ...hangs.map(p => photos[p.model].w)))
-  const lw = Math.min(150, w * .36), near = 470 * k * .62, next = 470 * k * .27
-  const back = (d: number) => Math.sign(d) * (Math.min(1, Math.abs(d)) * near + Math.max(0, Math.abs(d) - 1) * next)
+interface Set { thing: Omit<Thing, 'x' | 'y' | 's'>; label: string; name?: string; plus?: boolean; mine?: boolean; tap(e: Element): void }
+/** Glass on a page that scrolls: the things themselves are drawn behind it, the page holds what is pressed. */
+function Case({ id, sets, w, from, step, part }: { id: string; sets: Set[]; w: number; from: number; step: number; part: number }) {
+  const W = Math.min(w - 48, 1000), cols = W > 820 ? 5 : W > 560 ? 4 : 2, gap = 14, cell = (W - gap * (cols - 1)) / cols, tall = cell * step, top = from + 16
+  const host = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null)
+  const view = useGlass(host, () => { const v = new Shelf(); v.scroll = () => box.current?.scrollTop ?? 0; return v }, v => v.set(sets.map((s, i) => ({ ...s.thing, x: (w - W) / 2 + (i % cols) * (cell + gap) + cell / 2, y: top + Math.floor(i / cols) * tall + cell / 2, s: cell * part }))), [sets.map(s => s.thing.key).join(), w])
   return (
-    <div className="rail-room" style={{ height: h }}>
-      <i className="pole" aria-hidden="true" />
-      {!all.length && <button className="bare" aria-label="Find something to hang" onClick={() => go('wall')} style={{ height: h }}><Wire w={Math.min(w * .62, h * .7)} /><Follow on={false} /></button>}
-      {!!all.length && <Flick id="closet" n={Math.max(hangs.length, stands.length, 1)} w={w} h={h} step={Math.min(120, w * .3)} rows={[
-        { key: 'h', hang: true, at: d => ({ x: back(d) }), style: { top: 0, transformOrigin: '50% 12px' }, items: hangs.map(p => {
-          // by the neck or the waistband, wherever that is in the photograph
-          const m = photos[p.model], [mid, half, top] = (necks as unknown as Record<string, [number, number, number]>)[p.model], W = m.w * k * (1 + 2 * m.pad), H = m.h * k * (1 + 2 * m.padY)
-          return { key: p.id, node: (
-            <button aria-label={p.name} onClick={e => lift(p, e.currentTarget, ids)} style={{ paddingTop: hook - top * H, translate: `${(.5 - mid) * W}px 0` } as CSSProperties}>
-              <Hook legs={m.kind === 'bottom'} half={half * W} at={mid * W} /><Pic up piece={p} w={W / (1 + 2 * m.pad) + .1} h={m.h * k + .1} />
-            </button>) }
-        }) },
-        { key: 's', at: d => ({ x: d * (lw + 14) }), style: { bottom: 16, transformOrigin: '50% 100%' }, items: stands.map(p => ({ key: p.id, node: <button aria-label={p.name} onClick={e => lift(p, e.currentTarget, ids)}><Pic up piece={p} w={lw} h={low} /></button> })) },
-      ]} />}
-    </div>
+    <Page id={id} box={box} style={{ '--from': `${from}px` } as CSSProperties} className="case" back={<div className="glassy" ref={host} />}>
+      <div style={{ paddingTop: top - 24, width: W, margin: '0 auto', display: 'grid', gridTemplateColumns: `repeat(${cols}, ${cell}px)`, columnGap: gap, gridAutoRows: tall }}>
+        {sets.map(s => <button key={s.thing.key} aria-label={s.label} onClick={e => { view.current?.tap(s.thing.key); s.tap(e.currentTarget) }}><span className="cell" style={{ height: cell }}>{s.plus && <Follow on={false} />}{s.mine && <i><Follow on /></i>}</span>{s.name && <b>{s.name}</b>}</button>)}
+      </div>
+    </Page>
   )
 }
-/** A wire hanger inside the shoulders; trousers are held by two clips. */
-const Hook = ({ half, at, legs }: { half: number; at: number; legs: boolean }) => { const r = half * .72; return (
-  <svg className="hook" width="2" height="60" viewBox="0 0 2 60" style={{ left: at }} fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d={`M-7 14C-7 4 7 3 7 12.500 7 19 0 19 0 26v${legs ? 3 : 12}`} />
-    {legs ? <><path d={`M${-r} 29H${r}`} /><path d={`M${-r} 32v14M${r} 32v14`} strokeWidth="7" /></> : <path d={`M${-half * .8} 46 0 36 ${half * .8} 46`} />}
-  </svg>
-) }
-/** One with nothing on it. */
-const Wire = ({ w }: { w: number }) => (
-  <svg width={w} height={w * .52} viewBox="-100 0 200 104" fill="none" stroke="currentColor" strokeWidth="3.400" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M-8 14C-8 3 8 2 8 12.500 8 21 0 20 0 30v6L-92 84c-9 5-6 14 4 14H88c10 0 13-9 4-14L0 36" /></svg>
-)
+const Closet = ({ w, from }: { w: number; from: number }) => {
+  const { own, saved, go } = useStore(), all = [...own, ...saved.filter(id => !own.includes(id))].map(id => pieceById.get(id)!), ids = all.map(p => p.id)
+  const sets: Set[] = all.map((p, i) => { const m = photos[p.model]; return { label: own.includes(p.id) ? `${p.name}, yours` : p.name, mine: own.includes(p.id), tap: e => lift(p, e.querySelector('.cell')!, ids), thing: { key: p.id, ball: false, url: photo(p.model, true), ratio: m.w * (1 + 2 * m.pad) / (m.h * (1 + 2 * m.padY)), lean: [1, -1, -1, 1][i % 4] } } })
+  if (sets.length < 2) sets.push({ label: 'Find something to hang', plus: true, tap: () => go('wall'), thing: { key: '+', ball: false, lean: sets.length ? -1 : 1 } })
+  return <Case id="closet" sets={sets} w={w} from={from} step={1.06} part={.82} />
+}
+/** Everyone they follow. */
+const Crowd = ({ w, from }: { w: number; from: number }) => {
+  const { following, go, person, turn } = useStore()
+  return <Case id="people" w={w} from={from} step={1.32} part={.92} sets={[...following.map(id => people.find(p => p.id === id)!).map(p => ({ label: p.name, name: p.name, tap: () => { go('feed'); person(people.indexOf(p)) }, thing: { key: p.id, ball: true, url: face(p.id, 'f/') } })), { label: 'Choose people', plus: true, tap: () => turn('mewho'), thing: { key: '+', ball: true } }]} />
+}
 
 /** Today's look and the ones that were kept, one at a time. */
 function Looks({ w, h }: { w: number; h: number }) {
@@ -72,17 +60,4 @@ function Looks({ w, h }: { w: number; h: number }) {
   return <Flick id="looks" first={0} n={all.length} w={w} h={h} step={Math.min(W, 260)} rows={[{ key: 'l', at: d => ({ x: d * W * 1.02 - Math.sign(d) * Math.min(1, Math.abs(d)) * W * .07, s: 1 - Math.min(1, Math.abs(d)) * .22 }), style: { top: 18, transformOrigin: '50% 45%' }, items: all.map(({ fit, tag }) => ({ key: tag || fit.join(), node: (
     <button className="worn" aria-label={`${tag || 'Look'}, ${money(fit.reduce((n, id) => n + pieceById.get(id)!.price, 0))}`} onClick={() => openLook(fit, tag, tag ? base : [])}><Outfit ids={fit} w={W} h={H} />{tag ? <b>{tag}</b> : <span>{money(fit.reduce((n, id) => n + pieceById.get(id)!.price, 0))}</span>}</button>
   ) })) }]} />
-}
-
-/** Everyone they follow, in what they are wearing. */
-function Crowd({ w, from }: { w: number; from: number }) {
-  const { following, go, person, turn } = useStore(), W = Math.min(w - 48, 860), cols = W > 640 ? Math.min(4, following.length + 1) : 2, cw = Math.min(200, (W - (cols - 1) * 22) / cols), ch = cw * 1.36
-  return (
-    <Page id="people" className="ours" style={{ '--from': `${from}px` } as CSSProperties}>
-      <div className="lot" style={{ width: W, gridTemplateColumns: `repeat(${cols}, ${cw}px)` }}>
-        {following.map(id => people.find(p => p.id === id)!).map(p => <button key={p.id} onClick={() => { go('feed'); person(people.indexOf(p)) }}><Outfit ids={p.pieces.filter(x => x.worn).map(x => x.id)} w={cw} h={ch} /><b>{p.name}</b></button>)}
-        <button aria-label="Choose people" onClick={() => turn('mewho')}><span className="box plus" style={{ width: cw, height: ch }}><Follow on={false} /></span></button>
-      </div>
-    </Page>
-  )
 }

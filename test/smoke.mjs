@@ -18,13 +18,13 @@ const swipe = async (x0, y0, x1, y1) => {
 }
 const step = async (name, f) => { await f(); console.log('ok', name) }
 
-await open(); await tap('Close'); await title('Riva')
+await open(); await p.waitForTimeout(400); await p.goBack(); await title('Riva')
 await p.waitForTimeout(3000)
-await step('tap a garment opens it', async () => { await p.mouse.click(110, 190); await title('Suede biker') })
-await step('swipe moves to the next piece', async () => { await swipe(150, 400, 150, 150); await title('Tartan trousers') })
+await step('tap a garment opens it', async () => { await tap('Open Red wrap coat'); await title('Red wrap coat') })
+await step('swipe moves to the next piece', async () => { await swipe(150, 400, 150, 150); await title('Roll neck') })
 await step('save persists', async () => {
   await tap('Save')
-  assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage['wear.v2']).saved), ['riva/tartan-trousers'])
+  assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage['wear.v2']).saved), ['riva/turtleneck'])
 })
 await step('a tap on the buy handle does not leave', async () => {
   const pop = p.waitForEvent('popup', { timeout: 1200 }).then(() => true, () => false)
@@ -35,10 +35,10 @@ await step('a full drag opens the retailer', async () => {
   const t = await p.locator('.buy').boundingBox(), y = t.y + t.height / 2
   const pop = p.waitForEvent('popup', { timeout: 20000 })
   await swipe(t.x + 30, y, t.x + t.width - 8, y)
-  assert.match((await pop).url(), /Tartan%20trousers/)
+  assert.match((await pop).url(), /Roll%20neck/)
 })
 await step('close', async () => { await tap('Close'); await title('Riva') })
-await step('swipe up turns to the next person', async () => { await swipe(20, 450, 20, 150); await title('Kabir') })
+await step('swipe up turns to the next person', async () => { await swipe(20, 560, 20, 250); await title('Kabir') })
 await step('follow', async () => { await tap('Follow Kabir'); assert.equal(await p.getByRole('button', { name: 'Follow Kabir' }).getAttribute('aria-pressed'), 'true'); await tap('Follow Kabir') })
 await step('wardrobe opens, the piece at the front opens', async () => {
   await tap("Kabir's wardrobe"); await p.waitForTimeout(4500)
@@ -48,7 +48,7 @@ await step('wardrobe opens, the piece at the front opens', async () => {
   await p.mouse.click(...at); assert.equal(await mark.getAttribute('aria-pressed'), 'true')
   assert.equal(await p.evaluate(() => JSON.parse(localStorage['wear.v2']).saved.length), 2)
   await p.mouse.click(...at); assert.equal(await mark.getAttribute('aria-pressed'), 'false')
-  await p.mouse.click(150, 400); await title('Check overcoat')
+  await p.mouse.click(150, 400); await title('Leather jacket')
   await tap('Close'); await tap('Close wardrobe')
 })
 await step('everything keeps clear of the edges', async () => {
@@ -63,7 +63,7 @@ await step('names: search and enter', async () => {
   await tap('Names'); await p.fill('#find', 'racer'); await p.press('#find', 'Enter'); await title('Dax')
 })
 await step('saved shows the total', async () => {
-  await tap('Saved, 1'); await p.waitForFunction(() => document.querySelector('.total')?.textContent === '₹28,900', null, { timeout: 8000 })
+  await tap('Saved, 1'); await p.waitForFunction(() => document.querySelector('.total')?.textContent === '₹18,400', null, { timeout: 8000 })
   assert.equal(await p.locator('.head b').textContent(), 'Saved'); assert.equal(await p.locator('.marks small').textContent(), 'Riva')
 })
 await step('state survives a reload', async () => { await open(); assert.equal(await p.getByRole('button', { name: 'Saved, 1' }).count(), 1) })
@@ -94,7 +94,7 @@ await step('racing through people leaves no one undressed', async () => {
 })
 await step('two taps save, a thumb pulls the piece and lets it settle back', async () => {
   await open(); await p.waitForTimeout(3000)
-  await p.mouse.click(110, 190); await title('Suede biker'); await p.waitForTimeout(3500)
+  await tap(`Open ${await p.locator('.tag b').textContent()}`); await p.goto('about:blank'); await p.goto((process.env.URL ?? 'http://localhost:4173/') + '#riva/suede-biker'); await title('Suede biker'); await p.waitForTimeout(3500)
   const has = () => p.evaluate(() => JSON.parse(localStorage['wear.v2']).saved.includes('riva/suede-biker'))
   const save = p.getByRole('button', { name: 'Save', exact: true }); if (await save.getAttribute('aria-pressed') === 'true') await save.click()
   assert.equal(await has(), false)
@@ -125,15 +125,15 @@ await step('clothes come back after the device takes the graphics memory', async
 })
 await step('no page is empty even when no garment ever arrives', async () => {
   await p.evaluate(async () => { for (const k of await caches.keys()) await caches.delete(k) })
-  await ctx.route('**/photos/*', () => {})
+  await ctx.route('**/{photos,people}/*', () => {})
   await open(); await p.waitForTimeout(2500); assert.ok(await inked() > .1)
   await p.keyboard.press('ArrowDown'); await p.waitForTimeout(3000); assert.ok(await inked() > .1)
   await tap("Kabir's wardrobe"); await p.waitForTimeout(3000); assert.ok(await inked() > .05)
-  await ctx.unroute('**/photos/*')
+  await ctx.unroute('**/{photos,people}/*')
 })
 await step('clothes arrive over a connection that keeps dropping', async () => {
   const seen = new Set()
-  await ctx.route('**/photos/*', r => seen.has(r.request().url()) ? r.continue() : (seen.add(r.request().url()), r.abort()))
+  await ctx.route('**/{photos,people}/*', r => seen.has(r.request().url()) ? r.continue() : (seen.add(r.request().url()), r.abort()))
   await open(); await p.waitForTimeout(5000)
   const n = await inked(); assert.ok(n > .1 && seen.size > 3, `inked ${n}, files ${seen.size}`)
 })
