@@ -15,12 +15,10 @@ interface State {
   /** Saved pieces put together on one figure, one per slot. */
   look: boolean
   fit: string[]
-  /** The very first page: whose clothes would you wear? */
+  /** The very first page: this, or that? */
   hello: boolean
   /** Has been through it once, or went past it. */
   met: boolean
-  /** The garment picked there; the rest of the outfit comes to it. */
-  lead: string | null
   /** 0..1 while the buy handle is dragged. */
   pump: number
   go(s: Screen): void
@@ -32,8 +30,8 @@ interface State {
   shuffle(): void
   wear(id: string): void
   greet(): void
-  /** Goes home with one of them. */
-  pick(i: number, lead: string): void
+  /** Goes home with one of them: followed, with everything picked on the way saved. */
+  pick(i: number, saved: string[]): void
   step(d: number): void
   follow(id: string): void
   save(id: string): void
@@ -62,7 +60,7 @@ const toggle = (list: string[], id: string) => list.includes(id) ? list.filter(x
 const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n))
 
 export const useStore = create<State>((set, get) => ({
-  ready: false, screen: 'feed', at: 0, closet: false, piece: null, look: false, hello: false, lead: null, pump: 0, ...load(),
+  ready: false, screen: 'feed', at: 0, closet: false, piece: null, look: false, hello: false, pump: 0, ...load(),
 
   go: screen => set({ screen, piece: null, closet: false, look: false, hello: false, pump: 0 }),
   person: i => set({ at: clamp(i, 0, people.length - 1) }),
@@ -78,10 +76,10 @@ export const useStore = create<State>((set, get) => ({
   },
   wear: id => set(s => { const k = slot(pieceById.get(id)!); return { fit: slots.flatMap(x => x === k ? id : inSlot(s.fit, x)) } }),
   greet: () => set({ hello: true, screen: 'feed', piece: null, closet: false, look: false, pump: 0 }),
-  pick: (at, lead) => set({ hello: false, met: true, at, lead }),
+  pick: (at, ids) => set(s => ({ hello: false, met: true, at, following: [...new Set([...s.following, people[at].id])], saved: [...new Set([...s.saved, ...ids])] })),
   back: () => {
     const s = get()
-    if (s.hello) set({ hello: false, met: true, lead: null })
+    if (s.hello) set({ hello: false, met: true })
     else if (s.piece) {
       // in a look, the piece left open is the one put on
       const k = slot(pieceById.get(s.piece)!)

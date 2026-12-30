@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { cloths, people, pieceById, slot } from '../data'
+import { people, pieceById, slot } from '../data'
 import { useStore } from '../store'
 import { arrange, clamp, ease, Item, lerp, Prints, Spring, type Spot } from './item'
 import { MAX, passMaterial } from './glass'
@@ -50,10 +50,10 @@ export class Stage {
   private tug = new Spring(0, 110, .42); private pulled = 0
   /** A breath of air through the page, now and then. */
   private air = 0
-  /** Seconds since the first page let go; the outfit gathers around the garment that was picked. */
-  /** A garment the first page is still carrying. */
-  aloft: string | null = null
-  private met = 9; private lead: string | null = null
+  /** Seconds since the first page let go; the outfit gathers. */
+  /** The first page is still carrying the name. */
+  aloft = false; private landed = false
+  private met = 9
   private actors: Actor[] = []
   private rack = new Actor()
   private names: Sign[] = []
@@ -154,9 +154,8 @@ export class Stage {
     for (const id of new Set([...s.saved, ...s.look ? s.fit : [], ...s.look && s.piece ? [s.piece] : []])) if (!this.rack.items.some(i => i.def.id === id)) { const it = new Item(pieceById.get(id)!, this.prints); it.thumb(); this.rack.add(it) }
     const need: Item[] = []
     const near = s.closet || s.screen === 'saved' ? [s.at] : [s.at, s.at + 1, s.at - 1]
-    // on the first page: what each cloth is cut from, ready to be set down
-    if (s.hello) for (const [i, c] of cloths.entries()) need.push(this.actors[i].items.find(it => it.def.id === c.id)!)
-    else for (const i of near) for (const it of this.actors[i]?.items ?? []) if (it.def.worn || (i === s.at && (s.closet || s.piece))) need.push(it)
+    // the first page brings its own pictures, and they come first
+    if (!s.hello) for (const i of near) for (const it of this.actors[i]?.items ?? []) if (it.def.worn || (i === s.at && (s.closet || s.piece))) need.push(it)
     if (s.screen === 'saved') need.push(...this.rack.items.filter(i => s.saved.includes(i.def.id) || i.def.id === s.piece || (s.look && s.fit.includes(i.def.id))))
     const ids = new Set(need.map(i => i.def.model))
     for (const it of [...this.actors.flatMap(a => a.items), ...this.rack.items]) if (!ids.has(it.def.model)) it.unload()
@@ -164,11 +163,13 @@ export class Stage {
     need.forEach(i => i.load(t => this.renderer.initTexture(t)))
   }
 
-  /** Where a worn garment lies on its owner's page, for the first page to set it down there. */
-  rest(at: number, id: string) {
-    const a = this.actors[at], b = this.table(), it = a.items.find(i => i.def.id === id)!
-    const p = this.lay(a, a.items.filter(i => i.def.worn), b.w, b.h).get(it)!
-    return { x: b.x + p.x, y: b.y + p.y, w: it.w * p.s * (1 + 2 * it.meta.pad), r: p.r }
+  /** Sharp prints of someone who is about to be on screen. */
+  fetch(at: number) { this.actors[at].items.forEach(i => { if (i.def.worn) i.load(t => this.renderer.initTexture(t)) }) }
+
+  /** Where a name stands on its page, letters only, for the first page to set it down there. */
+  place(at: number) {
+    const d = this.names[at].userData
+    return { w: d.w * d.ink, y: this.top + d.w * d.ratio / 2 }
   }
 
   private sign(text: string, oneLine = false) {
@@ -195,7 +196,7 @@ export class Stage {
     const t = new THREE.CanvasTexture(c); t.anisotropy = 8
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, c.height / c.width),
       new THREE.MeshBasicMaterial({ map: t, color: '#000', transparent: true, depthWrite: false }))
-    mesh.renderOrder = -5; mesh.userData.ratio = c.height / c.width
+    mesh.renderOrder = -5; mesh.userData.ratio = c.height / c.width; mesh.userData.ink = 1 - pad * 2 / c.width
     return mesh
   }
 
@@ -378,7 +379,7 @@ export class Stage {
       if (this.stocked) this.supply()
       if (s.closet !== p.closet || s.screen !== p.screen || s.look !== p.look) { this.list = 0; this.listV = 0 }
       if (s.closet && !p.closet) { this.wheel.set(-2.2); this.front = 0 }
-      if (p.hello && !s.hello) { this.met = 0; this.lead = s.lead; this.pages.set(s.at); this.gather(s.at) }
+      if (p.hello && !s.hello) { this.met = 0; this.pages.set(s.at); this.gather(s.at) }
       const swapped = this.swap && s.look && s.fit !== p.fit && this.rack.items.find(i => s.fit.includes(i.def.id) && !p.fit.includes(i.def.id))
       if (swapped) {
         const was = this.swap!.out
@@ -463,7 +464,7 @@ export class Stage {
     const a = this.actors[at], b = this.table(), spots = this.lay(a, a.items.filter(i => i.def.worn), b.w, b.h)
     for (const [it, p] of spots) {
       const x = b.x + p.x, y = b.y + p.y, d = Math.atan2(p.y - b.h * .4, p.x - b.w / 2)
-      if (it.def.id === this.lead || this.calm) { it.x.set(x); it.y.set(y); it.s.set(p.s); it.r.set(p.r) }
+      if (this.calm) { it.x.set(x); it.y.set(y); it.s.set(p.s); it.r.set(p.r) }
       else { it.x.set(x + Math.cos(d) * this.vw * 1.1); it.y.set(y + Math.sin(d) * this.vh * .7); it.s.set(p.s * 1.7); it.r.set(it.way[3] * .9) }
     }
   }
@@ -510,6 +511,7 @@ export class Stage {
       a.group.scale.setScalar(a.k); a.group.position.set(a.x, -a.y, 0)
       this.pose(a, here ? mode : 'figure', dt, now, off)
       const m = name.material; m.opacity += ((s.screen === 'feed' && mode === 'figure' ? 1 : 0) - m.opacity) * (1 - Math.exp(-dt * 9))
+      if (this.aloft) m.opacity = 0; else if (this.landed && i === s.at) m.opacity = 1
       const size = nd.w * (i === s.at ? lerp(.44, 1, this.grow.x) : 1), high = size * nd.ratio
       name.scale.setScalar(size); name.position.set(this.vw / 2, -(this.top + high / 2 + off * this.vh), 0)
     })
@@ -521,7 +523,7 @@ export class Stage {
       this.pose(this.rack, mode, dt, now, 0)
     }
 
-    this.lifted = this.lift
+    this.landed = this.aloft; this.lifted = this.lift
     this.caption(dt)
     this.panes(dt)
     this.edges(dt, mode, page)
@@ -600,9 +602,7 @@ export class Stage {
       it.z = z; it.pale += (pale - it.pale) * (1 - Math.exp(-dt * 14))
       it.x.to(x, dt * lag); it.y.to(y, dt * lag); it.s.to(it.ready ? k : 0, dt * lag); it.r.to(r, dt)
       const reach = Math.max(it.w, it.h) * it.s.x
-      // still in the air on the first page: it lands there, and is handed over
-      const air = it.def.id === this.aloft
-      it.apply(dt, this.calm ? 0 : now + n, !air && a.y + (it.y.x + reach) * a.k > 0 && a.y + (it.y.x - reach) * a.k < this.vh, this.calm ? 0 : this.air * (.5 + .5 * Math.abs(w[2])))
+      it.apply(dt, this.calm ? 0 : now + n, a.y + (it.y.x + reach) * a.k > 0 && a.y + (it.y.x - reach) * a.k < this.vh, this.calm ? 0 : this.air * (.5 + .5 * Math.abs(w[2])))
     })
   }
 

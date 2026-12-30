@@ -1,4 +1,3 @@
-import bolts from './cloths.json'
 import meta from './photos.json'
 
 /** Sample catalogue. People and prices are fictional; swap this file for an API response. */
@@ -63,9 +62,6 @@ export const people: Person[] = [
   ]),
 ]
 
-/** The cloth each person is known by: a close-up of one garment they wear, and which part of it (centre and width, 0 to 1). */
-export const cloths: { id: string; x: number; y: number; w: number }[] = bolts
-
 export const allPieces = people.flatMap(p => p.pieces)
 export const pieceById = new Map(allPieces.map(p => [p.id, p]))
 
@@ -74,7 +70,6 @@ export const slot = (p: Piece) => { const k = photos[p.model].kind; return k ===
 
 /** The photograph of a garment: sharp, or small enough to always be there. */
 export const photo = (m: Model, small = false) => `${import.meta.env.BASE_URL}photos/${small ? 's/' : ''}${m}.webp?v=${__PHOTOS__}`
-export const weave = (m: Model) => `${import.meta.env.BASE_URL}photos/weave/${m}.webp?v=${__PHOTOS__}`
 
 export const money = (n: number) => '₹' + n.toLocaleString('en-IN')
 

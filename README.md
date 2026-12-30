@@ -2,9 +2,11 @@
 
 Follow people for their wardrobes. Take an outfit apart, open a piece, buy it.
 
-![The first page, Riva, her wardrobe, a bag, the names](docs/screens.png)
+![This or that, the answer, their outfit, a wardrobe, the names](docs/screens.png)
 
 There are no photos of anyone: each person is their clothes, laid out the way a stylist would. The clothes are photographs of real garments. They sway, crease under a finger and come apart in the air between people.
+
+The first visit asks one thing five times: this, or that? Whoever's clothes win go on to meet each other. The one left is followed, their outfit opens, and the five picks are saved. `#wear` plays it again.
 
 | Do | Get |
 | --- | --- |

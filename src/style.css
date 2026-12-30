@@ -77,28 +77,41 @@ footer { position: absolute; inset: auto 0 0; padding: 0 var(--edge) calc(env(sa
 .buy::before { content: ''; position: absolute; left: 6px; top: 6px; bottom: 6px; width: calc(var(--puck) + (100% - var(--bar)) * var(--p)); border-radius: 32px; background: var(--ink); transition: width .55s cubic-bezier(.3, 1.35, .5, 1); }
 [data-held=true].buy::before { transition: none; }
 
-/* the first page: bolts of cloth, edge to edge. Nothing here waits for an animation to be seen */
-.hello { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; background: var(--ground); overflow: hidden; }
-.hello > b { flex: none; padding: calc(env(safe-area-inset-top) + var(--edge)) var(--edge) 18px; font: 400 min(84px, calc((100vw - 2 * var(--edge)) / 6.35))/1 Basteleur, serif; white-space: nowrap; }
-.bolts { flex: 1; min-height: 0; display: flex; flex-direction: column; touch-action: none; }
-.bolts button { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; background: #6b5a4c; transition: flex-grow .62s cubic-bezier(.3, 1.25, .4, 1); animation: unroll .8s cubic-bezier(.2, .9, .25, 1) calc(var(--i) * 55ms) backwards; }
-.bolts button[data-open=true] { flex-grow: 2.9; }
-@keyframes unroll { from { transform: translateX(calc(var(--way) * 100%)); } }
-.bolts img { position: absolute; left: 0; top: 50%; width: 100%; min-height: 112%; object-fit: cover; translate: 0 -50%; scale: 1.001; transition: scale .9s cubic-bezier(.2, .8, .3, 1); pointer-events: none; }
-.bolts button[data-open=true] img { scale: 1.09; }
-.bolts button::after { content: ''; position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .35s; }
-.bolts button[data-open=true]::after { opacity: .36; }
-.bolts span { position: absolute; z-index: 1; left: var(--edge); bottom: 14px; color: #fff; font: 400 clamp(64px, 21vw, 132px)/1 Basteleur, serif; transform: translateY(150%); transition: transform .5s cubic-bezier(.3, 1.2, .4, 1); pointer-events: none; }
-.bolts button[data-open=true] span { transform: none; }
-.bolts button:focus-visible { outline: 4px solid #fff; outline-offset: -8px; }
-.hello[data-leave=true] { background: none; pointer-events: none; }
-.hello[data-leave=true] > b { transform: translateY(-140%); transition: transform .4s cubic-bezier(.5, 0, .8, .4); }
-.hello[data-leave=true] .bolts button { transform: translateX(calc(var(--way) * 102%)); transition: transform .5s cubic-bezier(.6, 0, .8, .4); background: none; animation: none; }
-.hello[data-leave=true] .bolts button[data-open=true] { visibility: hidden; }
-.fly { position: absolute; inset: 0; }
-.fly div { position: absolute; will-change: transform; }
-.fly img { position: absolute; left: 0; top: 0; width: 100%; }
-.fly img:last-child { mask-image: linear-gradient(transparent, #000 22% 78%, transparent); }
+/* the first page: this, or that. Nothing here waits for an animation to be seen */
+.hello { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; background: var(--ground); overflow: hidden; touch-action: none; }
+.duel { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-top: calc(env(safe-area-inset-top) + var(--edge)); }
+.hello[data-wide=true] .duel { flex-direction: row; padding: var(--edge) var(--edge) 0; }
+.duel button { flex: 1 1 0; min-width: 0; min-height: 0; display: grid; place-items: center; touch-action: none; cursor: grab; }
+.duel button:nth-of-type(1) { order: 0; } .word { order: 1; } .duel button:nth-of-type(2) { order: 2; }
+.lift, .rock { display: grid; place-items: center; pointer-events: none; }
+.lift { will-change: translate, scale; }
+/* like two pans of a scale */
+.rock { animation: weigh 2.6s ease-in-out .7s infinite alternate; }
+.rock[data-side='1'] { animation-direction: alternate-reverse; }
+@keyframes weigh { from { transform: scale(.965) rotate(-1.6deg); } to { transform: scale(1.02) rotate(1.6deg); } }
+.duel button:active .rock { animation-play-state: paused; }
+.duel button:focus-visible .pic { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 12px; }
+.pic { position: relative; display: block; }
+.pic img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.word { flex: none; display: grid; place-items: center; pointer-events: none; white-space: nowrap; font: 400 min(35vw, 21vh, 250px)/.7 Basteleur, serif; animation: bump .5s cubic-bezier(.3, 1.8, .5, 1) .3s; }
+.word[data-won=true] { font-size: min(23vw, 14vh); animation: bump .42s cubic-bezier(.3, 1.9, .5, 1); }
+.hello[data-wide=true] .word { font-size: 11vw; } .hello[data-wide=true] .word[data-won=true] { font-size: 6.4vw; }
+@keyframes bump { from { transform: scale(.72, .5); } }
+.rail { flex: none; height: 84px; padding: 0 var(--edge) env(safe-area-inset-bottom); display: flex; align-items: center; justify-content: space-between; }
+.rail > div { display: flex; gap: clamp(2px, 2.4vw, 14px); }
+.rail i { width: 44px; height: 44px; display: grid; place-items: center; }
+.rail i[data-on=false] { opacity: .3; }
+.rail i[data-on=true] { animation: bump .5s cubic-bezier(.3, 1.8, .5, 1); }
+.rail > button { width: 44px; height: 44px; margin-right: -9px; display: grid; place-items: center; }
+/* the answer: names run past and stop */
+.so { margin: auto; display: grid; justify-items: center; transform: translateY(-4%); font: 400 1em/1 Basteleur, serif; text-align: center; z-index: 1; }
+.so b { font-weight: 400; }
+.reel { display: block; overflow: hidden; }
+.reel > span, .reel > span > span { display: block; }
+.around { position: absolute; translate: none; }
+.around .pic { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); transform-origin: 0 0; }
+.reveal[data-out=true] { background: none; pointer-events: none; }
+.reveal[data-out=true] .so b { transform: translateY(-60vh); transition: transform .42s cubic-bezier(.5, 0, .8, .4); }
 
 /* an empty hanger, still moving: someone just took something off it */
 .empty { position: absolute; left: 50%; top: calc(50dvh - 130px); translate: -50% 0; width: 180px; height: 180px; display: grid; place-items: center; pointer-events: auto; }

@@ -68,20 +68,6 @@ def grained(im):
     return (im + (grain - smooth) * .45 + grain * .25).clip(0, 1)
 
 
-def weave(name, p, m, c):
-    """A close-up of the cloth itself, for the first page. c: centre and width within the finished photograph."""
-    im = cv2.imread(f'{work}/src/{p["src"]}.jpg').astype('f4') / 255; a = cv2.imread(f'{work}/al2/{p["src"]}.png', 0).astype('f4') / 255
-    table = p['src'][0] == 't'
-    if table: im, a = np.rot90(balance(im, a)).copy(), np.rot90(a).copy()
-    a = clean(a, 7 if table else 3); ys, xs = np.nonzero(a > .3); x0, y0 = xs.min(), ys.min(); w, h = xs.max() + 1 - x0, ys.max() + 1 - y0
-    X, Y, W = x0 + ((c['x'] - .5) * (1 + 2 * m['pad']) + .5) * w, y0 + ((c['y'] - .5) * (1 + 2 * m['padY']) + .5) * h, c['w'] * w * (1 + 2 * m['pad']); H = W * .9
-    t = im[int(Y - H / 2):int(Y + H / 2), int(X - W / 2):int(X + W / 2)]
-    if table: t = grained(t)
-    if p.get('lift'): t = t ** (1 / (1 + p['lift']))
-    f = min(1, 1170 / t.shape[1]); t = cv2.resize(t, None, fx=f, fy=f, interpolation=cv2.INTER_AREA)
-    os.makedirs(f'{out_dir}/weave', exist_ok=True); cv2.imwrite(f'{out_dir}/weave/{name}.webp', (t * 255).astype('u1'), [cv2.IMWRITE_WEBP_QUALITY, 66 if table else 34]); print('weave', name, t.shape, [round(v * 255) for v in t.mean((0, 1))[::-1]])
-
-
 def make(name, p):
     key = p['src']; im = cv2.imread(f'{work}/src/{key}.jpg').astype('f4') / 255; a = cv2.imread(f'{work}/al2/{key}.png', 0).astype('f4') / 255
     table = key[0] == 't'
@@ -141,11 +127,6 @@ def make(name, p):
 
 if __name__ == '__main__':
     path = f'{root}/src/photos.json'
-    if only[:1] == ['weave']:
-        for c in json.load(open(f'{root}/src/cloths.json')):
-            n = c['id'].split('/')[1]
-            if len(only) == 1 or n in only: weave(n, pieces[n], json.load(open(f'{work}/meta/{n}.json')), c)
-        sys.exit()
     for name, p in pieces.items():
         if only and name not in only: continue
         if not os.path.exists(f'{work}/al2/{p["src"]}.png'): print('no mask', name); continue

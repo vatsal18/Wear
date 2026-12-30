@@ -55,7 +55,7 @@ export function App() {
       <Hello />
 
       {s.ready && <>
-        <h1 className="sr" aria-live="polite">{piece ? piece.name : s.hello ? 'Wear who?' : s.look ? 'Look' : s.screen === 'saved' ? 'Saved' : person.name}</h1>
+        <h1 className="sr" aria-live="polite">{piece ? piece.name : s.hello ? 'This or that?' : s.look ? 'Look' : s.screen === 'saved' ? 'Saved' : person.name}</h1>
         {figure && <div className="sr">{person.pieces.filter(p => p.worn).map(p => <button key={p.id} onClick={() => s.open(p.id)}>{p.name}</button>)}</div>}
         {s.screen === 'index' && <Index />}
         {s.look && !piece && <div className="sr">{s.fit.map(id => <button key={id} onClick={() => s.open(id)}>{pieceById.get(id)!.name}</button>)}</div>}

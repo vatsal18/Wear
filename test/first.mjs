@@ -19,26 +19,32 @@ const fresh = async (saved, width = 300) => {
 }
 const step = async (name, f) => { await f(); console.log('ok', name) }
 
-const opened = p => p.evaluate(() => [...document.querySelectorAll('.bolts button')].findIndex(b => b.dataset.open === 'true'))
+const inked = p => p.evaluate(() => [...document.querySelectorAll('.word, .so b, .reel > span > span:last-child')].map(e => { const a = document.createRange(); a.selectNodeContents(e); const r = a.getBoundingClientRect(); return Math.min(r.left, innerWidth - r.right) }))
+const picked = (p, n) => p.waitForFunction(n => document.querySelectorAll('.rail i[data-on=true]').length === n, n, { timeout: 8000 })
 const first = async () => {
   const t = await fresh(), { p } = t
-  await t.open(); await t.title('Wear who?'); await t.wait(2500)
-  await step('someone new is met by cloth from edge to edge, and nothing written touches a side', async () => {
+  await t.open(); await t.title('This or that?'); await t.wait(1500)
+  await step('someone new is asked this or that, and nothing touches a side', async () => {
     for (const w of [300, 340, 390]) {
-      await p.setViewportSize({ width: w, height: 640 }); await t.wait(900)
-      const b = await p.evaluate(() => { const r = [...document.querySelectorAll('.bolts button')].map(e => e.getBoundingClientRect()), a = document.createRange(); a.selectNodeContents(document.querySelector('.hello > b')); const h = a.getBoundingClientRect(), n = [...document.querySelectorAll('.bolts span')].map(e => e.getBoundingClientRect()); return { full: r.every(x => x.left <= 0 && x.right >= innerWidth), low: Math.min(...r.map(x => x.height)), end: Math.abs(r.at(-1).bottom - innerHeight), l: h.left, r: innerWidth - h.right, nr: Math.min(...n.map(x => innerWidth - x.right)), nl: Math.min(...n.map(x => x.left)) } })
-      assert.ok(b.full && b.low >= 44 && b.end < 1 && b.l >= 23.5 && b.r >= 23.5 && b.nr >= 23.5 && b.nl >= 23.5, w + JSON.stringify(b))
+      await p.setViewportSize({ width: w, height: 640 }); await t.wait(500)
+      const b = await p.evaluate(() => { const r = [...document.querySelectorAll('.duel .pic')].map(e => e.getBoundingClientRect()), k = [...document.querySelectorAll('.rail i, .rail button')].map(e => e.getBoundingClientRect()); return { n: r.length, side: Math.min(...r.map(x => Math.min(x.left, innerWidth - x.right))), rail: Math.max(...k.map(x => x.right)) <= innerWidth && k.every((x, i) => !i || x.left >= k[i - 1].right - 1) } })
+      assert.ok(b.n === 2 && b.side >= 12 && b.rail && (await inked(p)).every(x => x >= 23.5), w + JSON.stringify(b))
     }
-    await p.setViewportSize({ width: 300, height: 640 }); await t.wait(800)
+    await p.setViewportSize({ width: 300, height: 640 }); await t.wait(500)
   })
-  await step('a thumb drawn over the cloth spreads it and chooses nothing', async () => {
-    await t.flick(150, 600, 150, 200); await t.wait(700); await t.title('Wear who?'); assert.ok(await opened(p) >= 0 && await opened(p) < 3)
-    const n = await opened(p); await t.wait(2500); assert.equal(await opened(p), n)
+  await step('a small pull lets go, a tap or a real pull picks', async () => {
+    await t.flick(150, 150, 170, 165); await t.wait(900); await picked(p, 0)
+    await p.mouse.click(150, 150); await p.waitForFunction(() => document.querySelector('.word').textContent === "Oona's", null, { timeout: 3000 }); await picked(p, 1); await t.wait(700)
+    await t.flick(150, 440, 190, 340); await picked(p, 2); await t.wait(700)
+    await t.tap('Leopard skirt'); await picked(p, 3); await t.wait(700)
   })
-  await step('a tap steps back to the garment, and the outfit is that person', async () => {
-    const b = await p.getByRole('button', { name: 'Dax', exact: true }).boundingBox(); await p.mouse.click(150, b.y + b.height / 2)
-    await t.title('Dax'); await t.wait(3000); assert.equal(await p.locator('.hello').count(), 0); assert.equal(await t.hash(), '#dax')
-    await p.mouse.click(120, 260); await t.title('Flight jacket'); await t.tap('Close')
+  await step('the winners meet, and the one left is named, followed and dressed', async () => {
+    await t.tap('Aviators'); await picked(p, 4); await t.wait(700); await t.tap('Flame coat')
+    await p.waitForSelector('.reveal'); assert.ok((await inked(p)).every(x => x >= 23.5), JSON.stringify(await inked(p)))
+    await t.title('Tarini'); await p.waitForFunction(() => !document.querySelector('.hello')); await t.wait(1500); assert.equal(await t.hash(), '#tarini')
+    assert.deepEqual(await t.kept(), ['oona/tiger-top', 'dax/hiker-boots', 'tarini/leopard-skirt', 'dax/aviators', 'tarini/red-coat'])
+    assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage['wear.v2']).following), ['tarini'])
+    await p.mouse.click(80, 240); await t.title('Flame coat'); await t.tap('Close')
   })
   await step('once only', async () => { await t.open('?again'); await t.title('Riva'); assert.equal(await p.locator('.hello').count(), 0) })
   await p.context().close()
@@ -46,8 +52,14 @@ const first = async () => {
 const leave = async () => {
   const t = await fresh()
   await step('back leaves the first page', async () => {
-    await t.open(); await t.title('Wear who?'); await t.wait(500)
+    await t.open(); await t.title('This or that?'); await t.wait(500)
     await t.p.goBack(); await t.title('Riva'); await t.wait(700); assert.equal(await t.hash(), '')
+    await t.open('#wear'); await t.title('This or that?'); await t.tap('Skip'); await t.title('Riva')
+  })
+  await step('without motion it is the same five picks', async () => {
+    const c = await b.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }), q = await c.newPage(); await q.goto(base); await q.waitForSelector('.duel')
+    for (let i = 0; i < 5; i++) { await q.locator('.duel button').first().click(); await q.waitForFunction(n => document.querySelector('.reveal') || document.querySelectorAll('.rail i[data-on=true]').length === n, i + 1) }
+    await q.waitForFunction(() => document.querySelector('h1').textContent === 'Oona' && !document.querySelector('.hello')); await c.close()
   })
   await step('a link someone sent opens what they sent', async () => {
     await t.p.evaluate(() => localStorage.clear()); await t.p.goto('about:blank'); await t.open('#dax'); await t.title('Dax'); assert.equal(await t.p.locator('.hello').count(), 0)
