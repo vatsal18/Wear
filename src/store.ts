@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { allPieces, people, type Piece, pieceById, slot } from './data'
+import { people, type Piece, pieceById, slot } from './data'
 
 export type Screen = 'feed' | 'index' | 'saved'
 
@@ -15,10 +15,12 @@ interface State {
   /** Saved pieces put together on one figure, one per slot. */
   look: boolean
   fit: string[]
-  /** Everything in the air around the look: tap a garment to put it on. */
-  storm: boolean
-  /** Has been through the storm once, or skipped it. */
+  /** The very first page: whose clothes would you wear? */
+  hello: boolean
+  /** Has been through it once, or went past it. */
   met: boolean
+  /** The garment picked there; the rest of the outfit comes to it. */
+  lead: string | null
   /** 0..1 while the buy handle is dragged. */
   pump: number
   go(s: Screen): void
@@ -29,12 +31,9 @@ interface State {
   openLook(): void
   shuffle(): void
   wear(id: string): void
-  dressUp(): void
-  /** Puts a garment on, or lets it go again. */
-  toss(id: string): void
-  /** A whole outfit at once, from anywhere. */
-  gust(): void
-  settle(): void
+  greet(): void
+  /** Goes home with one of them. */
+  pick(i: number, lead: string): void
   step(d: number): void
   follow(id: string): void
   save(id: string): void
@@ -54,7 +53,7 @@ const load = (): Pick<State, 'following' | 'saved' | 'fit' | 'met'> => {
 }
 
 const inSlot = (ids: string[], k: string) => ids.filter(id => slot(pieceById.get(id)!) === k)
-const slots = ['top', 'bottom', 'shoe', 'hat', 'glasses', 'bag', 'watch']
+const slots = ['top', 'bottom', 'shoe', 'hat', 'glasses', 'bag']
 /** What was worn last time where it is still saved, the newest saved piece everywhere else. */
 const together = (saved: string[], fit: string[]) =>
   slots.flatMap(k => { const all = inSlot(saved, k); return all.find(id => fit.includes(id)) ?? all.at(-1) ?? [] })
@@ -63,9 +62,9 @@ const toggle = (list: string[], id: string) => list.includes(id) ? list.filter(x
 const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n))
 
 export const useStore = create<State>((set, get) => ({
-  ready: false, screen: 'feed', at: 0, closet: false, piece: null, look: false, storm: false, pump: 0, ...load(),
+  ready: false, screen: 'feed', at: 0, closet: false, piece: null, look: false, hello: false, lead: null, pump: 0, ...load(),
 
-  go: screen => set({ screen, piece: null, closet: false, look: false, storm: false, pump: 0 }),
+  go: screen => set({ screen, piece: null, closet: false, look: false, hello: false, pump: 0 }),
   person: i => set({ at: clamp(i, 0, people.length - 1) }),
   open: piece => set({ piece, pump: 0 }),
   openCloset: () => set({ closet: true }),
@@ -78,23 +77,11 @@ export const useStore = create<State>((set, get) => ({
     set({ fit: next })
   },
   wear: id => set(s => { const k = slot(pieceById.get(id)!); return { fit: slots.flatMap(x => x === k ? id : inSlot(s.fit, x)) } }),
-  dressUp: () => set(s => ({ storm: true, look: true, screen: 'saved', piece: null, closet: false, pump: 0, fit: s.met ? together(s.saved, s.fit) : [] })),
-  toss: id => { const s = get(); if (s.fit.includes(id)) set({ fit: s.fit.filter(x => x !== id) }); else s.wear(id) },
-  gust: () => set({ fit: slots.flatMap(k => {
-    // the padded trousers only sit right under their own hoodie
-    const all = inSlot(allPieces.filter(p => p.model !== 'track-pants').map(p => p.id), k)
-    return ['top', 'bottom', 'shoe'].includes(k) || (k !== 'watch' && Math.random() < .4) ? all[Math.floor(Math.random() * all.length)] ?? [] : []
-  }) }),
-  settle: () => set(s => {
-    const end = { storm: false, met: true }
-    if (!s.fit.length) return { ...end, look: false, screen: s.saved.length ? 'saved' : 'feed' }
-    // the first time, start with whoever they dress like
-    const score = people.map(p => p.pieces.filter(x => s.fit.includes(x.id)).length)
-    return { ...end, saved: [...new Set([...s.saved, ...s.fit])], at: s.met ? s.at : score.indexOf(Math.max(...score)) }
-  }),
+  greet: () => set({ hello: true, screen: 'feed', piece: null, closet: false, look: false, pump: 0 }),
+  pick: (at, lead) => set({ hello: false, met: true, at, lead }),
   back: () => {
     const s = get()
-    if (s.storm) set({ storm: false, look: false, met: true, screen: s.saved.length ? 'saved' : 'feed' })
+    if (s.hello) set({ hello: false, met: true, lead: null })
     else if (s.piece) {
       // in a look, the piece left open is the one put on
       const k = slot(pieceById.get(s.piece)!)

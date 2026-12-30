@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { allPieces, money, people, pieceById } from '../data'
+import { money, people, pieceById } from '../data'
 import { Stage } from '../stage/stage'
+import { Hello } from './Hello'
 import { share } from '../route'
 import { useStore, type Screen } from '../store'
 import { Buy } from './Buy'
-import { Back, Closet, Fit, Follow, Form, Hanger, Lens, Names, Send, Shuffle, Swirl } from './icons'
+import { Back, Closet, Fit, Follow, Form, Hanger, Lens, Names, Send, Shuffle } from './icons'
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 /** The mark answers a toggle: it swings when something goes on, shrugs when it comes off. */
@@ -39,28 +40,29 @@ export function App() {
 
   const person = people[s.at]
   const piece = s.piece ? pieceById.get(s.piece)! : null
-  const figure = s.ready && s.screen === 'feed' && !piece && !s.closet
+  const figure = s.ready && !s.hello && s.screen === 'feed' && !piece && !s.closet
 
   return (
     <main>
       <canvas key={run} ref={canvas} aria-hidden="true" />
-      {!s.ready && (
+      {!s.ready && !s.hello && (
         <div className="boot" role="status" aria-label={failed ? 'Wear could not start' : 'Loading Wear'}>
           <b style={{ '--l': loaded } as CSSProperties} data-t="Wear">Wear</b>
           {failed && <p>This needs WebGL 2 and a connection. <button onClick={() => location.reload()}>Try again</button></p>}
         </div>
       )}
 
+      <Hello />
+
       {s.ready && <>
-        <h1 className="sr" aria-live="polite">{piece ? piece.name : s.storm ? 'Wear what?' : s.look ? 'Look' : s.screen === 'saved' ? 'Saved' : person.name}</h1>
+        <h1 className="sr" aria-live="polite">{piece ? piece.name : s.hello ? 'Wear who?' : s.look ? 'Look' : s.screen === 'saved' ? 'Saved' : person.name}</h1>
         {figure && <div className="sr">{person.pieces.filter(p => p.worn).map(p => <button key={p.id} onClick={() => s.open(p.id)}>{p.name}</button>)}</div>}
         {s.screen === 'index' && <Index />}
-        {s.storm && <div className="sr">{allPieces.map(p => <button key={p.id} aria-pressed={s.fit.includes(p.id)} onClick={() => s.toss(p.id)}>{p.name}</button>)}</div>}
-        {s.look && !s.storm && !piece && <div className="sr">{s.fit.map(id => <button key={id} onClick={() => s.open(id)}>{pieceById.get(id)!.name}</button>)}</div>}
-        {(s.closet || s.screen === 'saved') && !piece && !s.storm && <><Total key={s.screen + s.look} />{!s.look && <Grid />}</>}
+        {s.look && !piece && <div className="sr">{s.fit.map(id => <button key={id} onClick={() => s.open(id)}>{pieceById.get(id)!.name}</button>)}</div>}
+        {(s.closet || s.screen === 'saved') && !piece && <><Total key={s.screen + s.look} />{!s.look && <Grid />}</>}
 
-        <footer>
-          {s.storm ? <Storm /> : piece ? (
+        {!s.hello && <footer>
+          {piece ? (
             <div className="row">
               <button className="round" data-glass="1" aria-label="Close" onClick={s.back}><Back /></button>
               <Buy piece={piece} />
@@ -78,7 +80,6 @@ export function App() {
               {s.screen === 'feed' && !s.closet && (
                 <Toggle key={person.id} label={`Follow ${person.name}`} on={s.following.includes(person.id)} flip={() => s.follow(person.id)}><Follow on={s.following.includes(person.id)} /></Toggle>
               )}
-              {s.screen === 'saved' && s.saved.length > 0 && s.saved.length < allPieces.length && <button className="round" data-glass="1" aria-label="Dress up" onClick={s.dressUp}><Swirl /></button>}
               <Dock />
               {s.screen === 'saved' && s.saved.length > 1 && <button className="round" data-glass="1" aria-label="Wear together" onClick={s.openLook}><Form /></button>}
               {s.screen === 'feed' && (s.closet
@@ -86,7 +87,7 @@ export function App() {
                 : <button className="round" data-glass="1" aria-label={`${person.name}'s wardrobe`} onClick={s.openCloset}><Closet /></button>)}
             </div>
           )}
-        </footer>
+        </footer>}
       </>}
     </main>
   )
@@ -123,22 +124,6 @@ function Mix() {
       shuffle(); navigator.vibrate?.([8, 40, 8, 40, 14])
       if (!calm.matches) mark.current!.animate([{ transform: 'none' }, { transform: 'scaleY(-1.15)', offset: .5 }, { transform: 'scaleY(1)' }], { duration: 420, easing: 'cubic-bezier(.3, 1.3, .5, 1)' })
     }}><span ref={mark} style={{ transformOrigin: '50% 50%' }}><Shuffle /></span></button>
-  )
-}
-
-/** In the storm: spin it for a whole outfit, or walk out in what is on. */
-function Storm() {
-  const { fit, gust, settle } = useStore(), mark = useRef<HTMLSpanElement>(null), on = fit.length > 0
-  const n = useCount(fit.reduce((n, id) => n + pieceById.get(id)!.price, 0), 500)
-  return (
-    <div className="row">
-      <button className="round" data-glass="1" aria-label="Spin" onClick={() => {
-        gust(); navigator.vibrate?.([8, 30, 8, 30, 8, 30, 20])
-        if (!calm.matches) mark.current!.animate([{ transform: 'none' }, { transform: 'rotate(720deg)' }], { duration: 1100, easing: 'cubic-bezier(.15, .7, .2, 1)' })
-      }}><span ref={mark} style={{ transformOrigin: '50% 50%' }}><Swirl /></span></button>
-      <button className="send walk" data-glass="1" data-on={on} aria-label={on ? `Wear this, ${money(n)}` : 'Skip'} onClick={() => { settle(); navigator.vibrate?.(on ? [12, 40, 18] : 6) }}>
-        <span>{on ? <>{money(n)}<Follow on /></> : 'Skip'}</span></button>
-    </div>
   )
 }
 
@@ -220,7 +205,7 @@ function Index() {
 }
 
 /**
- * The rack marks under the pieces in the 3D grid. The stage places them each frame and passes taps on,
+ * The rack marks under the pieces. The stage places them each frame and passes taps on,
  * so a scroll can start anywhere. The open buttons are for keyboards and screen readers.
  */
 function Grid() {
@@ -263,7 +248,7 @@ function Total() {
   const sum = list.reduce((n, p) => n + p.price, 0)
   const n = useCount(sum, 900)
   // the big name on the page shrinks into this heading
-  const title = useRef<HTMLElement>(null), dressUp = useStore(s => s.dressUp)
+  const title = useRef<HTMLElement>(null), go = useStore(s => s.go)
   useLayoutEffect(() => {
     const el = title.current!; if (screen === 'saved' || calm.matches) return
     const from = Math.min(innerWidth - 48, innerHeight * (innerWidth < 700 ? .906 : 1)) / el.offsetWidth
@@ -273,7 +258,7 @@ function Total() {
     <header className="head">
       <b ref={title} data-saved={screen === 'saved'} aria-hidden="true">{look ? 'Look' : screen === 'saved' ? 'Saved' : people[at].name}</b>
       <p className="total">{list.length ? money(n) : 'Nothing yet'}</p>
-      {!list.length && !look && <button className="empty" aria-label="Find something to save" onClick={dressUp}><Hanger /></button>}
+      {!list.length && !look && <button className="empty" aria-label="Find something to save" onClick={() => go('feed')}><Hanger /></button>}
     </header>
   )
 }

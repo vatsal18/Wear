@@ -1,10 +1,12 @@
-import meta from './models.json'
+import bolts from './cloths.json'
+import meta from './photos.json'
 
 /** Sample catalogue. People and prices are fictional; swap this file for an API response. */
 export type Model = keyof typeof meta
 
-export interface Meta { kind: 'top' | 'bottom' | 'shoe' | 'glasses' | 'hat' | 'phones' | 'bag' | 'watch'; belt?: boolean; fabric?: 'leather' | 'twill' | 'jersey' | 'knit' | 'wool'; min: number[]; max: number[]; ankle?: number[]; /** Trousers wide enough to fall over a boot. */ over?: boolean; /** Has its own inner layer. */ lined?: boolean }
-export const models = meta as unknown as Record<Model, Meta>
+/** Size of the cloth in one shared unit, so pieces keep their proportions; `pad` is the clear rim of the photograph. */
+export interface Meta { kind: 'top' | 'bottom' | 'shoe' | 'glasses' | 'hat' | 'phones' | 'bag'; w: number; h: number; pad: number; padY: number }
+export const photos = meta as unknown as Record<Model, Meta>
 
 export interface Piece {
   id: string
@@ -27,50 +29,52 @@ const person = (name: string, role: string, worn: Row[], rest: Row[]): Person =>
 
 export const people: Person[] = [
   person('Riva', 'Singer', [
-    ['Leather biker', 'biker', 64500], ['Strapped kilt', 'kilt', 28900], ['Slim shades', 'slim-shades', 18400], ['Laced heels', 'laced-heels', 32700],
+    ['Suede biker', 'suede-biker', 64500], ['Tartan trousers', 'tartan-trousers', 28900], ['Croc boots', 'croc-boots', 46800], ['Chain bag', 'chain-bag', 41900],
   ], [
-    ['Cropped biker', 'cropped-biker', 58200], ['Gathered bag', 'burgundy-bag', 41900], ['Rib dress', 'rib-dress', 21600],
-    ['Red stilettos', 'stilettos', 46800], ['Hooded leather', 'hooded-leather', 52300],
+    ['Leopard shirt', 'leopard-shirt', 21600], ['Tweed biker', 'tweed-biker', 58200], ['Bow dress', 'bow-dress', 44700],
+    ['Silver heels', 'silver-heels', 32700], ['Wire shades', 'wire-shades', 18400],
   ]),
   person('Kabir', 'Actor', [
-    ['Wool overcoat', 'wool-coat', 78900], ['Straight jeans', 'blue-jeans', 16800], ['Round shades', 'round-shades', 21500], ['Ribbed beanie', 'grey-beanie', 5900], ['Leather loafers', 'loafers', 34200],
+    ['Check overcoat', 'check-coat', 78900], ['Pleated trousers', 'pleated-trousers', 19300], ['Chelsea boots', 'chelsea-boots', 34200], ['Tortoise shades', 'tortoise-shades', 21500], ['Ribbed beanie', 'ribbed-beanie', 5900],
   ], [
-    ['Rust roll neck', 'rust-roll-neck', 23400], ['Leather satchel', 'satchel', 49600], ['Frock coat', 'frock-coat', 92500],
-    ['Steel watch', 'steel-watch', 118000], ['Field boots', 'scan-boots', 29800],
+    ['Camel knit', 'camel-knit', 23400], ['Tweed blazer', 'tweed-blazer', 52300], ['Chore jacket', 'chore-jacket', 26900], ['Plum derbies', 'plum-derbies', 29800],
   ]),
   person('Oona', 'Streamer', [
-    ['Draped hoodie', 'drape-hoodie', 24700], ['Panel joggers', 'track-pants', 17900], ['Lug boots', 'lug-boots', 27300],
+    ['Tiger top', 'tiger-top', 24700], ['Stripe joggers', 'stripe-joggers', 17900], ['Rose runners', 'rose-runners', 27300], ['White headphones', 'white-headphones', 34900],
   ], [
-    ['White headphones', 'white-cans', 34900], ['Square shades', 'square-shades', 15600], ['Rugby polo', 'rugby', 12400], ['Lilac knit', 'lilac-knit', 14800],
-    ['Black bucket', 'bucket', 7200], ['Zip hoodie', 'knit-hoodie', 13900],
+    ['Lilac hoodie', 'lilac-hoodie', 13900], ['Sunny knit', 'sunny-knit', 14800], ['Cobalt knit', 'cobalt-knit', 15600], ['Wide jeans', 'wide-jeans', 16800], ['Pink cap', 'pink-cap', 7200],
   ]),
   person('Dax', 'Racer', [
-    ['Suede bomber', 'bomber', 47600], ['Black jeans', 'black-jeans', 18200], ['Fisherman beanie', 'rib-beanie', 6400], ['Worn boots', 'worn-boots', 31500],
+    ['Flight jacket', 'flight-jacket', 73800], ['Dark jeans', 'dark-jeans', 18200], ['Hiker boots', 'hiker-boots', 31500], ['Black beanie', 'black-beanie', 6400],
   ], [
-    ['Washed denim', 'denim-jacket', 26900], ['Check flannel', 'flannel', 11700], ['Weekend duffel', 'duffel', 56400], ['Tapered trousers', 'tapered', 19300],
+    ['Leather jacket', 'leather-jacket', 69900], ['Tartan shirt', 'tartan-shirt', 11700], ['Denim jacket', 'denim-jacket', 24600], ['Aviators', 'aviators', 22800],
   ]),
   person('Tarini', 'Model', [
-    ['Leopard coat', 'leopard-coat', 84300], ['Cat eyes', 'cat-eyes', 22800], ['Riding boots', 'riding-boots', 48900], ['Cream tote', 'cream-tote', 72500],
+    ['Flame coat', 'red-coat', 84300], ['Leopard skirt', 'leopard-skirt', 26300], ['Block sandals', 'black-sandals', 38600], ['Knot bag', 'knot-bag', 72500], ['Round shades', 'round-shades', 19900],
   ], [
-    ['Trench dress', 'trench-dress', 44700], ['Pleated maxi', 'pleated-maxi', 26300], ['Belted coat', 'belted-coat', 61200], ['Red maxi', 'red-maxi', 23800],
-    ['Chalk platforms', 'platforms', 38600], ['Tie trousers', 'tie-pants', 17600], ['Rust boots', 'red-boots', 33400],
+    ['Trench coat', 'trench', 61200], ['Camel coat', 'camel-coat', 92500], ['Leopard knit', 'leopard-knit', 23800], ['Velvet skirt', 'velvet-skirt', 17600],
+    ['Flared jeans', 'flared-jeans', 16200], ['Python boots', 'python-boots', 48900], ['Saddle bag', 'saddle-bag', 56400],
   ]),
   person('Juno', 'Producer', [
-    ['Marled roll neck', 'roll-neck', 19700], ['Cargo trousers', 'cargo', 21400], ['Studio headphones', 'studio-cans', 38200], ['Combat boots', 'combat-boots', 28600],
+    ['Argyle knit', 'argyle-knit', 19700], ['Cargo trousers', 'cargos', 21400], ['Work boots', 'work-boots', 28600], ['Black headphones', 'black-headphones', 38200],
   ], [
-    ['Shearling trucker', 'shearling', 73800], ['Sky bucket', 'blue-bucket', 6800], ['Oat shirt', 'cream-shirt', 15900],
-    ['Slate sweats', 'sweatpants', 11200], ['Patched trousers', 'field-pants', 24100],
+    ['Rust cardigan', 'rust-cardigan', 15900], ['Striped knit', 'striped-knit', 12400], ['Grey jeans', 'grey-jeans', 17200], ['Sand jacket', 'sand-jacket', 47600],
+    ['Green trench', 'green-trench', 54100], ['Straw hat', 'straw-hat', 6800],
   ]),
 ]
+
+/** The cloth each person is known by: a close-up of one garment they wear, and which part of it (centre and width, 0 to 1). */
+export const cloths: { id: string; x: number; y: number; w: number }[] = bolts
 
 export const allPieces = people.flatMap(p => p.pieces)
 export const pieceById = new Map(allPieces.map(p => [p.id, p]))
 
 /** One of each at a time: a hat and headphones share the head. */
-export const slot = (p: Piece) => { const k = models[p.model].kind; return k === 'phones' ? 'hat' : k }
+export const slot = (p: Piece) => { const k = photos[p.model].kind; return k === 'phones' ? 'hat' : k }
 
-/** The photograph of a garment. */
-export const still = (m: Model) => `${import.meta.env.BASE_URL}stills/${m}.webp?v=${__MODELS__}`
+/** The photograph of a garment: sharp, or small enough to always be there. */
+export const photo = (m: Model, small = false) => `${import.meta.env.BASE_URL}photos/${small ? 's/' : ''}${m}.webp?v=${__PHOTOS__}`
+export const weave = (m: Model) => `${import.meta.env.BASE_URL}photos/weave/${m}.webp?v=${__PHOTOS__}`
 
 export const money = (n: number) => '₹' + n.toLocaleString('en-IN')
 

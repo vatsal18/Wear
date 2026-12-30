@@ -7,7 +7,7 @@ const p = await b.newPage({ viewport: { width: w, height: h }, colorScheme: proc
 p.on('console', m => ['error', 'warning'].includes(m.type()) && !/GPU stall|swiftshader/i.test(m.text()) && console.log(m.type(), m.text().slice(0, 900)))
 p.on('pageerror', e => console.log('PAGEERROR', e.message))
 await p.goto(process.env.URL ?? 'http://localhost:4173/')
-await p.waitForSelector('footer', { timeout: 60000 })
+await p.waitForFunction(() => document.querySelector('footer, .hello') && document.querySelector('h1'), null, { timeout: 20000 })
 for (const s of steps) {
   const i = s.indexOf(':'), k = s.slice(0, i), v = s.slice(i + 1)
   if (k === 'click') await p.evaluate(l => { const e = document.querySelector(`[aria-label="${l}"]`) ?? [...document.querySelectorAll('button')].find(x => x.textContent.startsWith(l)); if (!e) throw Error('no ' + l); e.click() }, v)

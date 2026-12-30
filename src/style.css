@@ -68,7 +68,7 @@ footer { position: absolute; inset: auto 0 0; padding: 0 var(--edge) calc(env(sa
 .fold[data-on=true] .fold-b { transform: rotate(135deg) scale(0); }
 .fold[data-on=true] .fold-c { stroke-dashoffset: 0; opacity: 1; transition-delay: .08s; }
 
-.buy { --puck: calc(var(--bar) - 12px); position: relative; flex: 1; min-width: 0; height: var(--bar); border-radius: 32px; display: grid; place-items: center; padding-left: var(--puck); }
+.buy { --puck: calc(var(--bar) - 12px); position: relative; flex: 1; min-width: 0; height: var(--bar); border-radius: 32px; display: grid; place-items: center; padding-left: calc(var(--puck) + 10px); }
 .price { font-size: 18px; font-variant-numeric: tabular-nums; padding-right: 8px; opacity: calc(1 - var(--p) * 2.4); }
 .puck { position: absolute; left: calc(6px + (100% - var(--bar)) * var(--p)); top: 6px; width: var(--puck); height: var(--puck); border-radius: 50%; display: grid; place-items: center;
   background: var(--ink); color: var(--ground); touch-action: none; cursor: grab; transition: left .55s cubic-bezier(.3, 1.35, .5, 1), background .35s, color .35s; -webkit-user-drag: none; }
@@ -77,9 +77,28 @@ footer { position: absolute; inset: auto 0 0; padding: 0 var(--edge) calc(env(sa
 .buy::before { content: ''; position: absolute; left: 6px; top: 6px; bottom: 6px; width: calc(var(--puck) + (100% - var(--bar)) * var(--p)); border-radius: 32px; background: var(--ink); transition: width .55s cubic-bezier(.3, 1.35, .5, 1); }
 [data-held=true].buy::before { transition: none; }
 
-/* nothing on yet: the way out is bare glass. Dressed, it fills with ink and shows what it comes to */
-.walk span { font-variant-numeric: tabular-nums; transition: background .3s, color .3s, scale .4s cubic-bezier(.3, 2, .5, 1); }
-.walk[data-on=false] span { background: transparent; color: var(--ink); }
+/* the first page: bolts of cloth, edge to edge. Nothing here waits for an animation to be seen */
+.hello { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; background: var(--ground); overflow: hidden; }
+.hello > b { flex: none; padding: calc(env(safe-area-inset-top) + var(--edge)) var(--edge) 18px; font: 400 min(84px, calc((100vw - 2 * var(--edge)) / 6.35))/1 Basteleur, serif; white-space: nowrap; }
+.bolts { flex: 1; min-height: 0; display: flex; flex-direction: column; touch-action: none; }
+.bolts button { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; background: #6b5a4c; transition: flex-grow .62s cubic-bezier(.3, 1.25, .4, 1); animation: unroll .8s cubic-bezier(.2, .9, .25, 1) calc(var(--i) * 55ms) backwards; }
+.bolts button[data-open=true] { flex-grow: 2.9; }
+@keyframes unroll { from { transform: translateX(calc(var(--way) * 100%)); } }
+.bolts img { position: absolute; left: 0; top: 50%; width: 100%; min-height: 112%; object-fit: cover; translate: 0 -50%; scale: 1.001; transition: scale .9s cubic-bezier(.2, .8, .3, 1); pointer-events: none; }
+.bolts button[data-open=true] img { scale: 1.09; }
+.bolts button::after { content: ''; position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .35s; }
+.bolts button[data-open=true]::after { opacity: .36; }
+.bolts span { position: absolute; z-index: 1; left: var(--edge); bottom: 14px; color: #fff; font: 400 clamp(64px, 21vw, 132px)/1 Basteleur, serif; transform: translateY(150%); transition: transform .5s cubic-bezier(.3, 1.2, .4, 1); pointer-events: none; }
+.bolts button[data-open=true] span { transform: none; }
+.bolts button:focus-visible { outline: 4px solid #fff; outline-offset: -8px; }
+.hello[data-leave=true] { background: none; pointer-events: none; }
+.hello[data-leave=true] > b { transform: translateY(-140%); transition: transform .4s cubic-bezier(.5, 0, .8, .4); }
+.hello[data-leave=true] .bolts button { transform: translateX(calc(var(--way) * 102%)); transition: transform .5s cubic-bezier(.6, 0, .8, .4); background: none; animation: none; }
+.hello[data-leave=true] .bolts button[data-open=true] { visibility: hidden; }
+.fly { position: absolute; inset: 0; }
+.fly div { position: absolute; will-change: transform; }
+.fly img { position: absolute; left: 0; top: 0; width: 100%; }
+.fly img:last-child { mask-image: linear-gradient(transparent, #000 22% 78%, transparent); }
 
 /* an empty hanger, still moving: someone just took something off it */
 .empty { position: absolute; left: 50%; top: calc(50dvh - 130px); translate: -50% 0; width: 180px; height: 180px; display: grid; place-items: center; pointer-events: auto; }
@@ -88,7 +107,7 @@ footer { position: absolute; inset: auto 0 0; padding: 0 var(--edge) calc(env(sa
 @keyframes sway { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
 
 .head { position: absolute; inset: calc(env(safe-area-inset-top) + var(--edge)) var(--edge) auto; text-align: center; pointer-events: none; }
-.head b { display: block; width: fit-content; margin: 0 auto; transform-origin: 50% 0; will-change: transform; font: 400 clamp(46px, 14.4vw, 84px)/1 Basteleur, serif; }
+.head b { display: block; width: fit-content; margin: 0 auto; transform-origin: 50% 0; will-change: transform; font: 400 min(84px, calc((100vw - 2 * var(--edge)) / 6.35))/1 Basteleur, serif; }
 .head b[data-saved=true] { animation: settle .6s cubic-bezier(.3, 1.5, .5, 1); }
 @keyframes settle { from { transform: translateY(-14px) scale(1.05, .92); } }
 .total { margin-top: 6px; font-size: clamp(19px, 5.6vw, 26px); line-height: 1.2; font-variant-numeric: tabular-nums; }

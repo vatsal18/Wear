@@ -41,18 +41,10 @@ export const passMaterial = () => new THREE.ShaderMaterial({
       return vec3(d, arg);
     }
 
-    // Khronos PBR Neutral: keeps the grounds at the colour they were picked at.
-    vec3 tone(vec3 c){
-      float x = min(c.r, min(c.g, c.b)); c -= .5 * (x < .08 ? x - 6.25 * x * x : .04);
-      float s = .8, p = max(c.r, max(c.g, c.b)); if (p < s) return c;
-      float d = 1. - s, n = 1. - d * d / (p + d - s); c *= n / p;
-      return mix(vec3(n), c, 1. / (.15 * (p - n) + 1.));
-    }
     vec3 srgb(vec3 c){ return mix(12.92 * c, 1.055 * pow(max(c, 1e-5), vec3(1. / 2.4)) - .055, step(.0031308, c)); }
     float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 
-    // the backdrop is written with alpha 0 so that white stays #fff
-    vec3 seen(vec2 uv, float lod){ vec4 t = textureLod(uScene, uv, lod); return mix(t.rgb, tone(t.rgb), t.a); }
+    vec3 seen(vec2 uv, float lod){ return textureLod(uScene, uv, lod).rgb; }
     vec3 frost(vec2 uv, float lod){
       vec2 o = exp2(lod) * .6 / uRes;
       return (seen(uv + o * vec2(1., .4), lod) + seen(uv + o * vec2(-.4, 1.), lod)
@@ -101,7 +93,8 @@ export const passMaterial = () => new THREE.ShaderMaterial({
         c = mix(c, r, cover);
       }
       c = srgb(c);
-      c += (hash(gl_FragCoord.xy + fract(uTime) * 61.) - .5) * .008;
+      // breaks up banding in the glass; the page itself stays pure white
+      if (min(c.r, min(c.g, c.b)) < .992) c += (hash(gl_FragCoord.xy + fract(uTime) * 61.) - .5) * .008;
       gl_FragColor = vec4(c, 1.);
     }`,
 })

@@ -1,17 +1,17 @@
 # Wear
 
-Follow people for their wardrobes. Spin a look, open a piece, buy it.
+Follow people for their wardrobes. Take an outfit apart, open a piece, buy it.
 
-![Riva, her wardrobe, a saved kilt, the saved rack, the names](docs/screens.png)
+![The first page, Riva, her wardrobe, a bag, the names](docs/screens.png)
 
-There are no photos of anyone: each person is an invisible figure made only of their clothes. The clothes are real garments: photo scans and detailed models with their own fabric, stitching and hardware. The room is always white.
+There are no photos of anyone: each person is their clothes, laid out the way a stylist would. The clothes are photographs of real garments. They sway, crease under a finger and come apart in the air between people.
 
 | Do | Get |
 | --- | --- |
-| Swipe up or down | Next person. Clothes fall empty as they leave and fill as they arrive |
-| Drag sideways | Turn the figure |
+| Swipe up or down | Next person. The outfit comes apart as it leaves, the next one gathers |
+| Drag sideways | Tug the outfit, and let it swing back |
 | Tap a garment | Open it. Swipe for the next one |
-| Drag the price handle | The piece turns once all the way round, then the retailer opens |
+| Drag the price handle | The piece leans towards the shop, then the retailer opens |
 | Hanger | Save. The piece drops onto your rack |
 | Doors | The whole wardrobe |
 
@@ -30,15 +30,15 @@ npm run build && npm run preview   # then: npm test (needs Playwright)
 - `src/data.ts` people, pieces and prices. **Sample data, fictional people.** Set `url` on a piece to send buyers to a real product page; without it, buying opens a shopping search.
 - `src/stage/stage.ts` scene, springs, gestures
 - `src/stage/glass.ts` liquid glass: a shader pass that refracts the live scene through any element marked `data-glass`
-- `src/stage/cloth.ts` how fabric hangs, twists and falls empty; studio lighting
+- `src/stage/item.ts` one garment: its photograph, sway and creases, and how an outfit is laid out
 - `src/ui` the interface
-- `pipeline/pieces.json` every garment: source model, size on the body, fixes
-- `pipeline/tailor.py` fits source models to one body (`pip install bpy`), `pipeline/press.mjs` trims them for phones and writes `src/models.json`
+- `pipeline/photos.json` every garment and the photograph it comes from
+- `pipeline/photos.py` turns photographs into garments: balance, cut out, sharpen, and `src/photos.json`
 
-The app keeps only the current person and their neighbours in memory; a look is about 2 to 4 MB.
+Every garment is kept as a small print that is always in memory, and a sharp one only while it is on screen.
 
 Follows and saves live in the browser's local storage. There is no backend yet.
 
-Garments: CC BY and CC0 models by many artists, listed in [CREDITS.md](CREDITS.md). Keep the credits if you ship them. They are stand-ins: real products need their own scans.
+Photographs: CC BY 4.0, listed in [CREDITS.md](CREDITS.md). Keep the credits if you ship them. They are stand-ins: real products need their own photographs.
 
 Type: [Basteleur](https://velvetyne.fr/fonts/basteleur/) by Keussel, SIL OFL 1.1 (`src/fonts/OFL.txt`).
