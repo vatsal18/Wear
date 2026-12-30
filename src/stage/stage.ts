@@ -1,5 +1,10 @@
 import * as THREE from 'three'
 import { people, pieceById, slot } from '../data'
+
+/** Pages between the last one followed and the first new one: room for a word to pass by. */
+const GAP = .62
+const where = (i: number) => { const s = useStore.getState(), n = s.order.indexOf(i); return n + (s.mine && n >= s.mine ? GAP : 0) }
+const last = () => where(useStore.getState().order.at(-1)!)
 import { useStore } from '../store'
 import { arrange, clamp, ease, Item, lerp, Prints, Spring, type Spot } from './item'
 import { MAX, passMaterial } from './glass'
@@ -98,7 +103,7 @@ export class Stage {
     this.passScene.add(quad)
     this.renderer.setClearColor('#fff', 1)
     this.scene.add(this.rack.group)
-    this.pages.set(useStore.getState().at)
+    this.pages.set(where(useStore.getState().at))
     this.bind()
     this.resize()
     // whatever still did not arrive is asked for again, at once when the connection returns
@@ -117,6 +122,7 @@ export class Stage {
       this.actors.push(a); this.scene.add(a.group)
       const name = this.sign(p.name); this.names.push(name); this.scene.add(name)
     }
+    this.fresh = this.sign('New'); this.scene.add(this.fresh); this.resize()
     const first = this.actors[useStore.getState().at].items.filter(i => i.def.worn)
     let done = 0
     await Promise.all(first.map(i => i.thumb().then(() => progress(++done / first.length))))
@@ -153,7 +159,7 @@ export class Stage {
     this.stocked = key
     for (const id of new Set([...s.saved, ...s.look ? s.fit : [], ...s.look && s.piece ? [s.piece] : []])) if (!this.rack.items.some(i => i.def.id === id)) { const it = new Item(pieceById.get(id)!, this.prints); it.thumb(); this.rack.add(it) }
     const need: Item[] = []
-    const near = s.closet || s.screen === 'saved' ? [s.at] : [s.at, s.at + 1, s.at - 1]
+    const near = s.closet || s.screen === 'saved' ? [s.at] : [s.at, s.order[s.order.indexOf(s.at) + 1], s.order[s.order.indexOf(s.at) - 1]]
     // the first page brings its own pictures, and they come first
     if (!s.hello) for (const i of near) for (const it of this.actors[i]?.items ?? []) if (it.def.worn || (i === s.at && (s.closet || s.piece))) need.push(it)
     if (s.screen === 'saved') need.push(...this.rack.items.filter(i => s.saved.includes(i.def.id) || i.def.id === s.piece || (s.look && s.fit.includes(i.def.id))))
@@ -202,6 +208,7 @@ export class Stage {
 
   // ------------------------------------------------------------ layout
 
+  private fresh: Sign | null = null
   private resize = () => {
     if (innerWidth < 2 || innerHeight < 2) return   // a page opened in the background has no size yet
     this.vw = innerWidth; this.vh = innerHeight
@@ -211,7 +218,7 @@ export class Stage {
     const w = Math.floor(this.vw * this.dpr), h = Math.floor(this.vh * this.dpr)
     this.rt.setSize(w, h)
     this.pass.uniforms.uRes.value.set(w, h); this.pass.uniforms.uDpr.value = this.dpr
-    for (const n of this.names) n.userData.w = Math.min(this.inner, 760, this.vh * .23 / n.userData.ratio)
+    for (const n of [...this.names, ...this.fresh ? [this.fresh] : []]) n.userData.w = Math.min(this.inner, 760, this.vh * .23 / n.userData.ratio)
   }
   private get wide() { return this.vw / this.vh > .8 }
   private get top() { return Math.max(30, this.vh * .05) }
@@ -299,7 +306,7 @@ export class Stage {
           else if (this.list > this.listMax) this.list = this.listMax + (this.list - this.listMax) * .35
         } else if (s.screen === 'feed' && !s.piece) {
           let p = d.page - dy / this.vh * 1.15
-          const end = people.length - 1
+          const end = last()
           if (p < 0) p *= .3; else if (p > end) p = end + (p - end) * .3
           this.pageDrag = p
         } else if (s.piece) this.lift = dy * .6
@@ -379,7 +386,9 @@ export class Stage {
       if (this.stocked) this.supply()
       if (s.closet !== p.closet || s.screen !== p.screen || s.look !== p.look) { this.list = 0; this.listV = 0 }
       if (s.closet && !p.closet) { this.wheel.set(-2.2); this.front = 0 }
-      if (p.hello && !s.hello) { this.met = 0; this.pages.set(s.at); this.gather(s.at) }
+      if (p.hello && !s.hello) { this.met = 0; this.pages.set(where(s.at)); this.gather(s.at) }
+      // the others trade places around the one on screen
+      else if (s.order !== p.order) this.pages.set(where(s.at))
       const swapped = this.swap && s.look && s.fit !== p.fit && this.rack.items.find(i => s.fit.includes(i.def.id) && !p.fit.includes(i.def.id))
       if (swapped) {
         const was = this.swap!.out
@@ -451,7 +460,7 @@ export class Stage {
     this.show = -5
     const it = s.look && !this.knows.has('swap') ? this.rack.items.find(i => s.fit.includes(i.def.id) && this.others(i).length) : null
     if (it) { it.x.v += 620; this.shown++ }
-    else if (s.screen === 'feed' && !this.knows.has('page')) { this.pages.v += s.at < people.length - 1 ? 2.2 : -2.2; this.shown++ }
+    else if (s.screen === 'feed' && !this.knows.has('page')) { this.pages.v += s.at !== s.order.at(-1) ? 2.2 : -2.2; this.shown++ }
   }
 
   /** Next or previous, and which way things travel. */
@@ -487,7 +496,7 @@ export class Stage {
     if (this.pulled) { const to = Math.sign(this.pulled) * 90 * (1 - Math.exp(-Math.abs(this.pulled) / 160)); this.tug.v = (to - this.tug.x) / Math.max(dt, .008) * .25; this.tug.x += (to - this.tug.x) * .4 } else this.tug.to(0, dt)
 
     if (this.pageDrag !== null) { this.pages.v = (this.pageDrag - this.pages.x) / Math.max(dt, .008) * .3; this.pages.x = this.pageDrag }
-    else this.pages.to(s.at, dt)
+    else this.pages.to(where(s.at), dt)
     const page = this.pages.x, rack = this.rackIn.to(saved ? 1 : 0, dt), shift = this.shift.to(s.screen === 'index' ? 1 : 0, dt)
 
     // a breath of air now and then, so the cloth is never quite still
@@ -499,7 +508,7 @@ export class Stage {
     this.grow.to(1, dt)
     if (s.look || saved) this.head = document.querySelector('.head')?.getBoundingClientRect().bottom ?? this.head
     this.actors.forEach((a, i) => {
-      const off = i - page, here = i === s.at && !saved, name = this.names[i], nd = name.userData
+      const off = where(i) - page, here = i === s.at && !saved, name = this.names[i], nd = name.userData
       a.group.visible = Math.abs(off) < .995 && rack < .98 && !(s.hello)
       // beside the list of names the outfit steps back; on a phone it goes to the lower corner
       const b = this.table()
@@ -515,6 +524,13 @@ export class Stage {
       const size = nd.w * (i === s.at ? lerp(.44, 1, this.grow.x) : 1), high = size * nd.ratio
       name.scale.setScalar(size); name.position.set(this.vw / 2, -(this.top + high / 2 + off * this.vh), 0)
     })
+
+    // between the ones followed and the ones not met yet
+    if (this.fresh) {
+      const n = this.fresh, off = s.mine - .5 + GAP / 2 - page + .5, size = n.userData.w
+      n.visible = !!s.mine && s.mine < people.length && !s.hello && mode === 'figure' && s.screen === 'feed' && Math.abs(off - .5) < 1
+      n.material.opacity = 1; n.scale.setScalar(size); n.position.set(this.vw / 2, -off * this.vh, 0)
+    }
 
     // saved pieces are a page of their own, so they can leave their owners
     this.rack.group.visible = rack > .02
@@ -624,7 +640,7 @@ export class Stage {
   /** Blur towards an edge only while there is more beyond it, and carry the rack marks along. */
   private edges(dt: number, mode: string, page: number) {
     const e = this.pass.uniforms.uEdge.value as THREE.Vector4, list = mode === 'closet'
-    const moving = mode === 'figure' ? clamp(Math.abs(page - Math.round(page)) * 7, 0, 1) : 0
+    const moving = mode === 'figure' ? clamp(Math.min(...useStore.getState().order.map(i => Math.abs(page - where(i)))) * 7, 0, 1) : 0
     const top = this.edge[0].to(list ? clamp(this.list / 34, 0, 1) : moving, dt), bot = this.edge[1].to(list ? clamp((this.listMax - this.list) / 34, 0, 1) : moving, dt)
     if (list) this.head = document.querySelector('.head')?.getBoundingClientRect().bottom ?? this.head
     const head = list ? this.head + 62 : 104, foot = EDGE + this.bar + 76

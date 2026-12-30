@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { type Fits, people, type Piece, pieceById, sizes, slot } from './data'
+import { type Fits, fitsFor, people, type Piece, pieceById, type Sex, sizes, slot } from './data'
+import { arrangeHome } from './match'
 
 export type Screen = 'feed' | 'index' | 'saved'
 
@@ -11,12 +12,18 @@ interface State {
   closet: boolean
   piece: string | null
   following: string[]
+  /** Home, as indexes into people: the ones followed, then the new ones. Set when a page is opened, so nothing moves under a thumb. */
+  order: number[]
+  /** How many of those were followed. */
+  mine: number
   saved: string[]
   /** Saved pieces put together on one figure, one per slot. */
   look: boolean
   fit: string[]
-  /** The way in: who are you, then this or that? Or 'me': only the first, to change it later. */
-  hello: '' | 'you' | 'game' | 'me'
+  /** The way in, step by step: whose clothes, who are you, who do you love, and with nobody in mind, a game. 'me' changes the first two later, 'find' is the game alone. */
+  hello: '' | 'for' | 'you' | 'who' | 'game' | 'me' | 'mefor' | 'find'
+  /** Whose clothes to show first and size for; empty until asked. */
+  sex: Sex | ''
   /** What to call them, and what fits. Stays on this device. */
   name: string
   fits: Fits | null
@@ -33,9 +40,13 @@ interface State {
   shuffle(): void
   wear(id: string): void
   greet(): void
-  openMe(): void
-  /** Done with the first question; without an answer when it was passed over. */
-  tell(me?: Pick<State, 'name' | 'fits'>): void
+  /** To another step of the way in. */
+  turn(to: State['hello']): void
+  tell(me: Pick<State, 'name' | 'fits' | 'sex'>): void
+  /** Follows exactly these, and goes home to the first. */
+  choose(ids: string[]): void
+  /** Out of the way in, from any step. What was answered stays. */
+  leave(): void
   /** Goes home with one of them: followed, with everything picked on the way saved. */
   pick(i: number, saved: string[]): void
   step(d: number): void
@@ -44,18 +55,18 @@ interface State {
 }
 
 const KEY = 'wear.v2'
-const load = (): Pick<State, 'following' | 'saved' | 'fit' | 'met' | 'name' | 'fits'> => {
+const load = (): Pick<State, 'following' | 'saved' | 'fit' | 'met' | 'name' | 'fits' | 'sex'> => {
   try {
-    const d = JSON.parse(localStorage.getItem(KEY) ?? '{}')
+    const d = JSON.parse(localStorage.getItem(KEY) ?? '{}'), sex: Sex | '' = d.sex in sizes ? d.sex : '', f = d.fits, has = (k: keyof Fits) => sizes.both[k].includes(f?.[k])
     return {
       name: typeof d.name === 'string' ? d.name.slice(0, 14) : '',
-      fits: d.fits && (Object.keys(sizes) as (keyof Fits)[]).every(k => sizes[k].includes(d.fits[k])) ? d.fits : null,
+      sex, fits: has('top') && has('bottom') && has('shoe') ? fitsFor(sex || 'both', f) : null,
       met: !!(d.met || d.saved?.length || d.following?.length),
       following: (d.following ?? []).filter((x: string) => people.some(p => p.id === x)),
       saved: (d.saved ?? []).filter((x: string) => pieceById.has(x)),
       fit: (d.fit ?? []).filter((x: string) => pieceById.has(x)),
     }
-  } catch { return { following: [], saved: [], fit: [], met: false, name: '', fits: null } }
+  } catch { return { following: [], saved: [], fit: [], met: false, name: '', fits: null, sex: '' } }
 }
 
 const inSlot = (ids: string[], k: string) => ids.filter(id => slot(pieceById.get(id)!) === k)
@@ -64,13 +75,17 @@ const slots = ['top', 'bottom', 'shoe', 'hat', 'glasses', 'bag']
 const together = (saved: string[], fit: string[]) =>
   slots.flatMap(k => { const all = inSlot(saved, k); return all.find(id => fit.includes(id)) ?? all.at(-1) ?? [] })
 
+const home = (s: Pick<State, 'following' | 'sex'>) => arrangeHome(s.following, s.sex || 'both')
+/** What the way back is from each step; from the others it is out. */
+const kept = load(), BACK: Partial<Record<State['hello'], State['hello']>> = { you: 'for', who: 'you', game: 'who', mefor: 'me' }
+
 const toggle = (list: string[], id: string) => list.includes(id) ? list.filter(x => x !== id) : [...list, id]
 const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n))
 
 export const useStore = create<State>((set, get) => ({
-  ready: false, screen: 'feed', at: 0, closet: false, piece: null, look: false, hello: '', pump: 0, ...load(),
+  ready: false, screen: 'feed', at: home(kept).order[0], ...home(kept), closet: false, piece: null, look: false, hello: '', pump: 0, ...kept,
 
-  go: screen => set({ screen, piece: null, closet: false, look: false, hello: '', pump: 0 }),
+  go: screen => set(s => ({ ...home(s), screen, piece: null, closet: false, look: false, hello: '', pump: 0 })),
   person: i => set({ at: clamp(i, 0, people.length - 1) }),
   open: piece => set({ piece, pump: 0 }),
   openCloset: () => set({ closet: true }),
@@ -83,13 +98,19 @@ export const useStore = create<State>((set, get) => ({
     set({ fit: next })
   },
   wear: id => set(s => { const k = slot(pieceById.get(id)!); return { fit: slots.flatMap(x => x === k ? id : inSlot(s.fit, x)) } }),
-  openMe: () => set({ hello: 'me' }),
-  tell: me => set(s => ({ ...me, hello: s.hello === 'me' ? '' : 'game' })),
-  greet: () => set({ hello: 'you', screen: 'feed', piece: null, closet: false, look: false, pump: 0 }),
-  pick: (at, ids) => set(s => ({ hello: '', met: true, at, following: [...new Set([...s.following, people[at].id])], saved: [...new Set([...s.saved, ...ids])] })),
+  turn: hello => set({ hello }),
+  tell: me => set(s => ({ ...me, ...s.hello === 'me' ? { hello: '', ...home({ ...s, ...me }) } : { hello: 'who' } })),
+  choose: ids => set(s => { const h = home({ ...s, following: ids }); return { ...h, following: ids, hello: '', met: true, at: h.order[0] } }),
+  leave: () => set(s => { const h = home(s); return { ...h, hello: '', met: true, ...!s.hello.startsWith('me') && s.hello !== 'find' && { at: h.order[0] } } }),
+  greet: () => set({ hello: 'for', screen: 'feed', piece: null, closet: false, look: false, pump: 0 }),
+  pick: (at, ids) => set(s => {
+    // whoever was just found comes first
+    const following = [...new Set([people[at].id, ...s.following])]
+    return { ...home({ ...s, following }), hello: '', screen: 'feed', met: true, at, following, saved: [...new Set([...s.saved, ...ids])] }
+  }),
   back: () => {
     const s = get()
-    if (s.hello) set({ hello: '', met: true })
+    if (s.hello) BACK[s.hello] ? set({ hello: BACK[s.hello] }) : s.leave()
     else if (s.piece) {
       // in a look, the piece left open is the one put on
       const k = slot(pieceById.get(s.piece)!)
@@ -100,7 +121,7 @@ export const useStore = create<State>((set, get) => ({
   },
   step: d => {
     const s = get()
-    if (!s.piece) return s.person(s.at + d)
+    if (!s.piece) return s.person(s.order[clamp(s.order.indexOf(s.at) + d, 0, s.order.length - 1)])
     const list = visiblePieces(s)
     const i = list.findIndex(p => p.id === s.piece)
     set({ piece: list[(i + d + list.length) % list.length].id, pump: 0 })
@@ -110,8 +131,8 @@ export const useStore = create<State>((set, get) => ({
 }))
 
 useStore.subscribe((s, p) => {
-  if (s.following === p.following && s.saved === p.saved && s.fit === p.fit && s.met === p.met && s.name === p.name && s.fits === p.fits) return
-  try { localStorage.setItem(KEY, JSON.stringify({ following: s.following, saved: s.saved, fit: s.fit, met: s.met, name: s.name, fits: s.fits })) } catch { /* private mode */ }
+  if (s.following === p.following && s.saved === p.saved && s.fit === p.fit && s.met === p.met && s.name === p.name && s.fits === p.fits && s.sex === p.sex) return
+  try { localStorage.setItem(KEY, JSON.stringify({ following: s.following, saved: s.saved, fit: s.fit, met: s.met, name: s.name, fits: s.fits, sex: s.sex })) } catch { /* private mode */ }
 })
 
 /** What a swipe steps through while a piece is open. */

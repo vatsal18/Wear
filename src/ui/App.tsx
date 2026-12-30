@@ -50,7 +50,7 @@ export function App() {
       <Splash key={`s${run}`} done={s.ready || !!s.hello} loaded={s.hello ? 1 : loaded} failed={failed && !s.hello} />
 
       {s.ready && <>
-        <h1 className="sr" aria-live="polite">{piece ? piece.name : s.hello === 'game' ? 'This or that?' : s.hello ? 'You' : s.look ? 'Look' : s.screen === 'saved' ? 'Saved' : person.name}</h1>
+        <h1 className="sr" aria-live="polite">{piece ? piece.name : s.hello === 'game' || s.hello === 'find' ? 'This or that?' : s.hello.endsWith('for') ? 'Clothes for' : s.hello === 'who' ? 'Who?' : s.hello ? 'You' : s.look ? 'Look' : s.screen === 'saved' ? 'Saved' : person.name}</h1>
         {figure && <div className="sr">{person.pieces.filter(p => p.worn).map(p => <button key={p.id} onClick={() => s.open(p.id)}>{p.name}</button>)}</div>}
         {s.screen === 'index' && <Index />}
         {s.look && !piece && <div className="sr">{s.fit.map(id => <button key={id} onClick={() => s.open(id)}>{pieceById.get(id)!.name}</button>)}</div>}
@@ -75,9 +75,10 @@ export function App() {
               {s.screen === 'feed' && !s.closet && (
                 <Toggle key={person.id} label={`Follow ${person.name}`} on={s.following.includes(person.id)} flip={() => s.follow(person.id)}><Follow on={s.following.includes(person.id)} /></Toggle>
               )}
-              {s.screen === 'saved' && <button className="round mine" data-glass="1" aria-label="You" onClick={s.openMe}><b data-long={s.fits?.top === 'XXL'}>{s.fits?.top ?? '?'}</b></button>}
+              {s.screen === 'saved' && <button className="round mine" data-glass="1" aria-label="You" onClick={() => s.turn('me')}><b data-long={s.fits?.top === 'XXL'}>{s.fits?.top ?? '?'}</b></button>}
               <Dock />
               {s.screen === 'saved' && s.saved.length > 1 && <button className="round" data-glass="1" aria-label="Wear together" onClick={s.openLook}><Form /></button>}
+              {s.screen === 'index' && people.length - s.following.length > 1 && <button className="round mine" data-glass="1" aria-label="Find someone new" onClick={() => s.turn('find')}><b>or</b></button>}
               {s.screen === 'feed' && (s.closet
                 ? <button className="round" data-glass="1" aria-label="Close wardrobe" onClick={s.back}><Back /></button>
                 : <button className="round" data-glass="1" aria-label={`${person.name}'s wardrobe`} onClick={s.openCloset}><Closet /></button>)}
@@ -146,12 +147,12 @@ function Dock() {
 
 /** Every name, set large. Scrolling the list turns the page behind it. */
 function Index() {
-  const { at, person, go, following } = useStore()
+  const { at, person, go, following, order } = useStore()
   const [q, setQ] = useState('')
   const list = useRef<HTMLDivElement>(null)
   const found = useMemo(() => {
     const k = q.trim().toLowerCase()
-    return people.map((p, i) => ({ p, i })).filter(({ p }) => !k || (p.name + ' ' + p.role).toLowerCase().includes(k))
+    return order.map(i => ({ p: people[i], i })).filter(({ p }) => !k || (p.name + ' ' + p.role).toLowerCase().includes(k))
   }, [q])
 
   useEffect(() => {

@@ -2,11 +2,13 @@
 
 Follow people for their wardrobes. Take an outfit apart, open a piece, buy it.
 
-![The name, yours, this or that, an outfit, a wardrobe](docs/screens.png)
+![The name, whose clothes, who, this or that, an outfit](docs/screens.png)
 
 There are no photos of anyone: each person is their clothes, laid out the way a stylist would. The clothes are photographs of real garments. They sway, crease under a finger and come apart in the air between people.
 
-The first visit shows the name, cut from real cloth, then asks yours and what fits by letting you slide a garment along the sizes. Your size is on every price and goes along in the shop search; change it from Saved. Then it asks one thing five times: this, or that? Whoever's clothes win go on to meet each other. The one left is followed, their outfit opens, and the five picks are saved. `#wear` plays it again.
+The first visit shows the name, cut from real cloth, then asks whose clothes (women, men, both), your name and sizes, and who you already love. Pick people and home opens on them. With nobody in mind, a game asks one thing five times: this, or that? Whoever is picked most is followed, and the picks are saved.
+
+Home is the people you follow, in the order you chose them, then everyone new, closest first. The first answer sets sizes, the game and that order; it never hides anyone. Your size is on every price and goes along in the shop search; change it from Saved. `#wear` starts over, `#find` is the game alone.
 
 | Do | Get |
 | --- | --- |

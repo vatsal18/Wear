@@ -18,7 +18,7 @@ const swipe = async (x0, y0, x1, y1) => {
 }
 const step = async (name, f) => { await f(); console.log('ok', name) }
 
-await open(); await tap('Not now'); await tap('Skip'); await title('Riva')
+await open(); await tap('Close'); await title('Riva')
 await p.waitForTimeout(3000)
 await step('tap a garment opens it', async () => { await p.mouse.click(110, 190); await title('Suede biker') })
 await step('swipe moves to the next piece', async () => { await swipe(150, 400, 150, 150); await title('Tartan trousers') })
@@ -39,7 +39,7 @@ await step('a full drag opens the retailer', async () => {
 })
 await step('close', async () => { await tap('Close'); await title('Riva') })
 await step('swipe up turns to the next person', async () => { await swipe(20, 450, 20, 150); await title('Kabir') })
-await step('follow', async () => { await tap('Follow Kabir'); assert.equal(await p.getByRole('button', { name: 'Follow Kabir' }).getAttribute('aria-pressed'), 'true') })
+await step('follow', async () => { await tap('Follow Kabir'); assert.equal(await p.getByRole('button', { name: 'Follow Kabir' }).getAttribute('aria-pressed'), 'true'); await tap('Follow Kabir') })
 await step('wardrobe opens, the piece at the front opens', async () => {
   await tap("Kabir's wardrobe"); await p.waitForTimeout(4500)
   assert.match(await p.locator('.total').textContent(), /^₹[1-9]/); assert.equal(await p.locator('.head b').textContent(), 'Kabir')

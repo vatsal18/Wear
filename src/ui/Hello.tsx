@@ -1,21 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from 'react'
-import { people, photo, photos, pieceById, type Piece } from '../data'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from 'react'
+import { people, photo, photos, type Piece } from '../data'
+import { duel, match, pool, ROUNDS, type Past } from '../match'
 import { Stage } from '../stage/stage'
 import { useStore } from '../store'
 import { Back, Hanger } from './icons'
+import { Who } from './Who'
 import { You } from './You'
 
-/** A knockout: three pairs, then the winners meet. Like meets like: tops, shoes, legs, something small, and coats to finish. */
-const RACKS: [person: string, first: string, second: string, last: string][] = [
-  ['oona', 'tiger-top', 'white-headphones', 'lilac-hoodie'], ['juno', 'argyle-knit', 'straw-hat', 'green-trench'],
-  ['riva', 'silver-heels', 'chain-bag', 'suede-biker'], ['dax', 'hiker-boots', 'aviators', 'flight-jacket'],
-  ['tarini', 'leopard-skirt', 'knot-bag', 'red-coat'], ['kabir', 'pleated-trousers', 'ribbed-beanie', 'check-coat'],
-]
-const ROUNDS = 5
-const bring = (rack: number, round: number) => pieceById.get(`${RACKS[rack][0]}/${RACKS[rack][Math.max(1, round - 1)]}`)!
-/** Who meets in a round, given who won the ones before. */
-const meet = (round: number, won: number[]): [number, number] => round < 3 ? [round * 2, round * 2 + 1] : round === 3 ? [won[0], won[1]] : [won[3], won[2]]
-const owner = (rack: number) => people.findIndex(p => p.id === RACKS[rack][0])
 export const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const middle = (e: Element) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height } }
 
@@ -29,9 +20,9 @@ export function useScreen() {
 /** How wide a word is in the big letters, for every px of their size. */
 export const wide = (t: string) => { const g = document.createElement('canvas').getContext('2d')!; g.font = '100px Basteleur, serif'; return g.measureText(t).width / 100 }
 
-/** A garment as large as its place allows; long ones lie down where the place is wide. */
-export function Pic({ piece, w, h, lean = 0 }: { piece: Piece; w: number; h: number; lean?: number }) {
-  const m = photos[piece.model], lying = m.h > m.w * 1.6 && w > h * .95, r = lying ? (lean < 0 ? -78 : 78) : lean
+/** A garment as large as its place allows; long ones lie down where the place is wide, unless they are to stay up. */
+export function Pic({ piece, w, h, lean = 0, up = false }: { piece: Piece; w: number; h: number; lean?: number; up?: boolean }) {
+  const m = photos[piece.model], lying = !up && m.h > m.w * 1.6 && w > h * .95, r = lying ? (lean < 0 ? -78 : 78) : lean
   const c = Math.abs(Math.cos(r * Math.PI / 180)), s = Math.abs(Math.sin(r * Math.PI / 180))
   const k = Math.min(w / (m.w * c + m.h * s), h / (m.w * s + m.h * c)), W = m.w * k * (1 + 2 * m.pad), H = m.h * k * (1 + 2 * m.padY)
   return <span className="pic" style={{ width: W, height: H, rotate: `${r}deg` }}>
@@ -40,34 +31,40 @@ export function Pic({ piece, w, h, lean = 0 }: { piece: Piece; w: number; h: num
 }
 
 /**
- * Who are you, then a game. It asks one thing five times: this, or that? Whoever's clothes win go on to meet each other,
- * so the one left is picked more than anyone, or beat them face to face. They are followed, and what was picked is saved.
+ * The way in: whose clothes, who are you, who do you love. With nobody in mind it asks one thing five times: this, or that?
+ * Whoever's clothes are picked most is whose taste is yours. They are followed, and what was picked is saved.
  */
 export function Hello() {
   const hello = useStore(s => s.hello), [run, setRun] = useState(0), [leaving, setLeaving] = useState(false)
-  useEffect(() => { if (hello === 'game') { setRun(n => n + 1); setLeaving(false) } }, [hello])
-  if (hello === 'you' || hello === 'me') return <You key={hello} />
-  if (!hello && !leaving) return null
+  const game = hello === 'game' || hello === 'find'
+  useEffect(() => { if (game) { setRun(n => n + 1); setLeaving(false) } }, [game])
+  if (hello === 'who') return <Who />
+  // one page for both questions, so going back loses nothing
+  if (hello && !game) return <You key={hello.startsWith('me') ? 'me' : 'you'} />
+  if (!game && !leaving) return null
   return <Game key={run} leave={setLeaving} />
 }
 
 function Game({ leave }: { leave(on: boolean): void }) {
   const { w, h } = useScreen(), wide = w > h
-  const [wins, setWins] = useState<number[]>([]), round = Math.min(wins.length, ROUNDS - 1), pair = meet(round, wins), picks = wins.map(bring)
-  const [won, setWon] = useState<0 | 1 | null>(null), match = wins.length === ROUNDS ? wins[ROUNDS - 1] : null
+  // set when the game starts: following someone at the end must not deal again
+  const from = useState(() => { const s = useStore.getState(); return pool(s.following, s.sex || 'both') })[0]
+  const [past, setPast] = useState<Past[]>([]), round = Math.min(past.length, ROUNDS - 1), now = useMemo(() => duel(from, past.slice(0, ROUNDS - 1)), [past]), { pair, pieces } = now
+  const picks = past.map(d => d.pieces[d.won])
+  const [won, setWon] = useState<0 | 1 | null>(null), found = past.length === ROUNDS ? match(past) : null
   const lifts = [useRef<HTMLSpanElement>(null), useRef<HTMLSpanElement>(null)], rail = useRef<HTMLDivElement>(null)
   const drag = useRef<{ side: 0 | 1; x: number; y: number; far: number } | null>(null), busy = useRef(false), timers = useRef<number[]>([])
   const later = (f: () => void, ms: number) => { timers.current.push(window.setTimeout(f, ms)) }
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
 
   // whatever could come next is fetched while this one is being decided
-  useEffect(() => { const n = round + 1; if (n < ROUNDS) for (const r of n < 3 ? meet(n, []) : n === 3 ? [wins[0], ...meet(1, []), ...pair] : [...pair, wins[2]]) if (r !== undefined) new Image().src = photo(bring(r, n).model) }, [round])
+  useEffect(() => { if (round + 1 < ROUNDS) for (const won of [0, 1] as const) for (const p of duel(from, [...past, { ...now, won }]).pieces) new Image().src = photo(p.model) }, [round])
 
   const choose = (side: 0 | 1) => {
     if (busy.current) return
     busy.current = true; navigator.vibrate?.([10, 40, 16]); setWon(side)
-    const rack = pair[side], next = () => { busy.current = false; setWon(null); setWins([...wins, rack]) }
-    if (round + 1 === ROUNDS) Stage.now?.fetch(owner(rack))
+    const after: Past[] = [...past, { ...now, won: side }], next = () => { busy.current = false; setWon(null); setPast(after) }
+    if (round + 1 === ROUNDS) Stage.now?.fetch(match(after))
     const a = lifts[side].current!, b = lifts[1 - side].current!, slot = rail.current?.children[round]
     if (calm.matches || !slot) { later(next, 700); return }
     const at = getComputedStyle(a).translate, me = middle(a), to = middle(slot), away = side ? -1 : 1
@@ -95,7 +92,7 @@ function Game({ leave }: { leave(on: boolean): void }) {
     for (const l of lifts) { const s = l.current!, was = s.style.translate; s.style.translate = ''; if (was) s.animate([{ translate: was }, { translate: '0px 0px' }], { duration: 500, easing: 'cubic-bezier(.3, 1.7, .5, 1)' }) }
   }
 
-  if (match !== null) return <Reveal rack={match} picks={picks} w={w} h={h} leave={leave} />
+  if (found !== null) return <Reveal at={found} from={from} picks={picks} w={w} h={h} leave={leave} />
   // two places, the word between them, and the rail below
   const band = wide ? w * .24 : Math.min(w * .25, h * .15), foot = 84, W = wide ? (w - 48 - band) / 2 : Math.min(w - 48, 620), H = wide ? h - foot - 60 : (h - foot - 24 - band) / 2
   return (
@@ -103,21 +100,21 @@ function Game({ leave }: { leave(on: boolean): void }) {
       <div className="duel">
         {([0, 1] as const).map(side => (
           <Side key={`${round}${side}`} side={side} lift={lifts[side]} wide={wide}>
-            <button aria-label={bring(pair[side], round).name} onPointerDown={down(side)} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+            <button aria-label={pieces[side].name} onPointerDown={down(side)} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
               onClick={e => { if (!e.detail) choose(side) }}>
-              <span className="lift" ref={lifts[side]}><span className="rock" data-side={side}><Pic piece={bring(pair[side], round)} w={W} h={H} lean={side ? 4 : -4} /></span></span>
+              <span className="lift" ref={lifts[side]}><span className="rock" data-side={side}><Pic piece={pieces[side]} w={W} h={H} lean={side ? 4 : -4} /></span></span>
             </button>
           </Side>
         ))}
         <b className="word" key={won === null ? round : 'won'} data-won={won !== null} aria-live="polite" style={{ height: wide ? undefined : band, width: wide ? band : undefined }}>
-          {won === null ? 'or' : `${people[owner(pair[won])].name}'s`}
+          {won === null ? 'or' : `${people[pair[won]].name}'s`}
         </b>
       </div>
       <div className="rail">
         <div ref={rail} role="img" aria-label={`${picks.length} of ${ROUNDS}`}>
           {Array.from({ length: ROUNDS }, (_, i) => <i key={i} data-on={!!picks[i]}>{picks[i] ? <Pic piece={picks[i]} w={44} h={44} /> : <Hanger />}</i>)}
         </div>
-        <button aria-label="Skip" onClick={() => useStore.getState().back()}><Back /></button>
+        <button aria-label="Close" onClick={() => useStore.getState().leave()}><Back /></button>
       </div>
     </section>
   )
@@ -137,13 +134,13 @@ function Side({ side, lift, wide, children }: { side: 0 | 1; lift: RefObject<HTM
 const AROUND = [[.26, .17, -7], [.5, .87, 0], [.17, .74, -9], [.83, .74, 8], [.75, .16, 6]]
 
 /** The names run past and stop at the one whose taste it is; then the page is theirs. */
-function Reveal({ rack, picks, w, h, leave }: { rack: number; picks: Piece[]; w: number; h: number; leave(on: boolean): void }) {
-  const at = owner(rack), name = people[at].name, me = useStore(s => s.name), so = me ? `${me}'s so` : "You're so", person = people[at].id, reel = useRef<HTMLSpanElement>(null), box = useRef<HTMLElement>(null)
+function Reveal({ at, from, picks, w, h, leave }: { at: number; from: number[]; picks: Piece[]; w: number; h: number; leave(on: boolean): void }) {
+  const name = people[at].name, me = useStore(s => s.name), so = me ? `${me}'s so` : "You're so", person = people[at].id, reel = useRef<HTMLSpanElement>(null), box = useRef<HTMLElement>(null)
   const [out, setOut] = useState(false), size = Math.min((w - 48) / 3.75, h * .2, 220), line = size * 1.24
   // what is theirs lies at the top
-  const mine = picks.filter(p => p.id.startsWith(person + '/')), rest = picks.filter(p => !mine.includes(p)), lie = [mine[0], ...rest.slice(0, 1), ...mine.slice(2), ...rest.slice(1), mine[1]]
+  const mine = picks.filter(p => p.id.startsWith(person + '/')), rest = picks.filter(p => !mine.includes(p)), lie = [mine[0], ...rest.slice(0, 1), ...mine.slice(2), ...rest.slice(1), mine[1]].filter(Boolean)
   // names in passing, each once more, and theirs last
-  const run = useRef([...people, ...people].map(p => p.name).filter((n, i) => i < people.length || n !== name).concat(name)).current
+  const run = useRef(Array.from({ length: Math.ceil(10 / from.length) }, () => from.map(i => people[i].name)).flat().filter((n, i) => i < from.length || n !== name).concat(name)).current
 
   useLayoutEffect(() => {
     if (!calm.matches) {
