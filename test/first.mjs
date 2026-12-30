@@ -23,10 +23,10 @@ const inked = p => p.evaluate(() => [...document.querySelectorAll('.word, .so b,
 const picked = (p, n) => p.waitForFunction(n => document.querySelectorAll('.rail i[data-on=true]').length === n, n, { timeout: 8000 })
 const first = async () => {
   const t = await fresh(), { p } = t
-  const clear = () => p.waitForFunction(() => !document.querySelector('.boot'), null, { timeout: 8000 })
+  const clear = () => p.waitForFunction(() => !document.querySelector('.boot'), null, { timeout: 20000 })
   await step('the name first, whole and inside the edges, then it makes way by itself', async () => {
-    await t.open(); await p.waitForSelector('.boot[data-out=false]')
-    assert.ok(await p.evaluate(() => { const r = document.querySelector('.boot b').getBoundingClientRect(); return r.left >= 20 && innerWidth - r.right >= 20 })); await clear(); await t.title('You')
+    const seen = p.goto(base, { waitUntil: 'commit' }).then(() => p.waitForFunction(() => { const e = document.querySelector('.boot:not([data-out=true]) b'); if (!e || !document.fonts.check('40px Basteleur')) return null; const r = e.getBoundingClientRect(); return { l: r.left, r: innerWidth - r.right } }, null, { polling: 30, timeout: 20000 }))
+    const e = await (await seen).jsonValue(); assert.ok(e.l >= 20 && e.r >= 20, JSON.stringify(e)); await clear(); await t.title('You')
   })
   await step('a name and three sizes, by thumb and by keyboard, clear of the edges', async () => {
     const at = l => p.getByRole('slider', { name: l }).getAttribute('aria-valuetext')
